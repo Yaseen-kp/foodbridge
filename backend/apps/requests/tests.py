@@ -1,0 +1,247 @@
+from datetime import timedelta
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.accounts.models import OrganizationVerification, User, UserProfile
+from apps.donations.models import FoodListing
+from apps.requests.models import FoodRequest
+
+
+class FoodBridgeWorkflowTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email='admin_test@foodbridge.org',
+            password='Password123!',
+            username='admin_test',
+        )
+        UserProfile.objects.create(user=self.admin, full_name='Admin Test', entity_type='ngo')
+
+    def test_public_admin_registration_blocked(self):
+        resp = self.client.post(
+            '/api/auth/register/',
+            {
+                'email': 'hacker@foodbridge.org',
+                'password': 'Password123!',
+                'role': 'admin',
+                'full_name': 'Fake Admin',
+                'entity_type': 'individual',
+            },
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(User.objects.filter(email='hacker@foodbridge.org').exists())
+
+    def test_full_redistribution_and_quantity_transaction_workflow(self):
+        # 1. Register donor & recipient
+        donor_resp = self.client.post(
+            '/api/auth/register/',
+            {
+                'email': 'donor1@test.org',
+                'password': 'Password123!',
+                'role': 'donor',
+                'full_name': 'Donor One',
+                'organization_name': 'Test Kitchen',
+                'entity_type': 'restaurant',
+                'city': 'Kochi',
+            },
+            format='json',
+        )
+        self.assertEqual(donor_resp.status_code, status.HTTP_201_CREATED)
+        donor_token = donor_resp.data['access']
+
+        rec_resp = self.client.post(
+            '/api/auth/register/',
+            {
+                'email': 'rec1@test.org',
+                'password': 'Password123!',
+                'role': 'recipient',
+                'full_name': 'Orphanage Lead',
+                'organization_name': 'Bright Future Orphanage',
+                'entity_type': 'orphanage',
+                'city': 'Kochi',
+            },
+            format='json',
+        )
+        self.assertEqual(rec_resp.status_code, status.HTTP_201_CREATED)
+        rec_token = rec_resp.data['access']
+
+        now = timezone.now()
+
+        # 2. Donor creates 100 meals listing
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {donor_token}')
+        create_resp = self.client.post(
+            '/api/donations/listings/',
+            {
+                'title': '100 Veg Meals',
+                'description': 'Freshly cooked rice and dal',
+                'dietary_type': 'veg',
+                'category': 'cooked_meals',
+                'total_quantity': 100,
+                'unit': 'meals',
+                'prepared_at': (now - timedelta(hours=1)).isoformat(),
+                'expires_at': (now + timedelta(hours=6)).isoformat(),
+                'pickup_address': '100 Main St',
+                'city': 'Kochi',
+                'latitude': '9.981600',
+                'longitude': '76.299900',
+            },
+            format='json',
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
+        listing_id = create_resp.data['id']
+        self.assertEqual(create_resp.data['available_quantity'], 100)
+
+        # 3. Create an expired listing and verify it cannot be requested
+        expired_listing = FoodListing.objects.create(
+            donor=User.objects.get(email='donor1@test.org'),
+            title='Expired Soup',
+            description='Old soup',
+            dietary_type='veg',
+            category='cooked_meals',
+            total_quantity=20,
+            available_quantity=20,
+            unit='meals',
+            prepared_at=now - timedelta(hours=10),
+            expires_at=now - timedelta(minutes=5),
+            pickup_address='Old St',
+            latitude='9.981600',
+            longitude='76.299900',
+        )
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        exp_req = self.client.post(
+            '/api/requests/',
+            {'listing_id': expired_listing.id, 'requested_quantity': 5},
+            format='json',
+        )
+        self.assertEqual(exp_req.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 4. Recipient requests 40 meals
+        req_resp = self.client.post(
+            '/api/requests/',
+            {'listing_id': listing_id, 'requested_quantity': 40, 'message': 'Need 40 meals'},
+            format='json',
+        )
+        self.assertEqual(req_resp.status_code, status.HTTP_201_CREATED)
+        request_id = req_resp.data['id']
+
+        # 5. Donor approves 40 -> 60 remain
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {donor_token}')
+        approve_resp = self.client.post(
+            f'/api/requests/{request_id}/approve/',
+            {'donor_note': 'Come by 5 PM'},
+            format='json',
+        )
+        self.assertEqual(approve_resp.status_code, status.HTTP_200_OK)
+        listing = FoodListing.objects.get(pk=listing_id)
+        self.assertEqual(listing.available_quantity, 60)
+        self.assertEqual(listing.status, FoodListing.STATUS_PARTIALLY_CLAIMED)
+
+        # 6. Trying to request 70 (>60) must fail
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        over_req = self.client.post(
+            '/api/requests/',
+            {'listing_id': listing_id, 'requested_quantity': 70},
+            format='json',
+        )
+        self.assertEqual(over_req.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 7. Complete pickup & submit feedback
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {donor_token}')
+        complete_resp = self.client.post(f'/api/requests/{request_id}/complete/', {}, format='json')
+        self.assertEqual(complete_resp.status_code, status.HTTP_200_OK)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        fb_resp = self.client.post(
+            '/api/feedback/',
+            {
+                'food_request': request_id,
+                'rating': 5,
+                'food_quality_rating': 5,
+                'comment': 'Great meals!',
+            },
+            format='json',
+        )
+        self.assertEqual(fb_resp.status_code, status.HTTP_201_CREATED)
+
+        # 8. Admin verifies organization & reads overview stats
+        ver_resp = self.client.post(
+            '/api/accounts/verifications/',
+            {
+                'organization_name': 'Bright Future Orphanage',
+                'organization_type': 'orphanage',
+                'registration_number': 'REG-9988',
+            },
+            format='json',
+        )
+        self.assertEqual(ver_resp.status_code, status.HTTP_201_CREATED)
+        ver_id = ver_resp.data['id']
+
+        admin_login = self.client.post(
+            '/api/auth/login/',
+            {'email': 'admin_test@foodbridge.org', 'password': 'Password123!'},
+            format='json',
+        )
+        admin_token = admin_login.data['access']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {admin_token}')
+
+        rev_resp = self.client.patch(
+            f'/api/accounts/admin/verifications/{ver_id}/review/',
+            {'status': 'approved', 'admin_notes': 'Verified'},
+            format='json',
+        )
+        self.assertEqual(rev_resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(User.objects.get(email='rec1@test.org').is_verified)
+
+        stats_resp = self.client.get('/api/dashboard/admin/overview/')
+        self.assertEqual(stats_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(stats_resp.data['requests']['total_quantity_donated'], 40)
+
+        # 9. Test cancellation restores quantity & public stats
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        req2 = self.client.post(
+            '/api/requests/',
+            {'listing_id': listing_id, 'requested_quantity': 20},
+            format='json',
+        )
+        self.assertEqual(req2.status_code, status.HTTP_201_CREATED)
+        req2_id = req2.data['id']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {donor_token}')
+        self.client.post(f'/api/requests/{req2_id}/approve/', {}, format='json')
+        self.assertEqual(FoodListing.objects.get(pk=listing_id).available_quantity, 40)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        cancel_resp = self.client.post(f'/api/requests/{req2_id}/cancel/', {}, format='json')
+        self.assertEqual(cancel_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(FoodListing.objects.get(pk=listing_id).available_quantity, 60)
+
+        # 10. Test complaint submission & admin resolution + public stats
+        comp_resp = self.client.post(
+            '/api/complaints/',
+            {
+                'subject': 'Test Packaging Issue',
+                'category': 'food_quality',
+                'description': 'Box lid was loose',
+                'related_listing': listing_id,
+            },
+            format='json',
+        )
+        self.assertEqual(comp_resp.status_code, status.HTTP_201_CREATED)
+        comp_id = comp_resp.data['id']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {admin_token}')
+        res_comp = self.client.post(
+            f'/api/complaints/{comp_id}/respond/',
+            {'message': 'Follow-up completed with donor.', 'status': 'resolved'},
+            format='json',
+        )
+        self.assertEqual(res_comp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_comp.data['complaint']['status'], 'resolved')
+
+        self.client.credentials()
+        pub_stats = self.client.get('/api/dashboard/public-stats/')
+        self.assertEqual(pub_stats.status_code, status.HTTP_200_OK)
+        self.assertEqual(pub_stats.data['meals_redistributed'], 40)
