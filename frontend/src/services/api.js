@@ -1,6 +1,7 @@
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api'
+const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').trim().replace(/\/+$/, '')
+const API_BASE_URL = rawBaseUrl.endsWith('/api') ? rawBaseUrl : `${rawBaseUrl}/api`
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -86,7 +87,12 @@ api.interceptors.response.use(
 export function extractErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
   const data = err?.response?.data
   if (!data) return err?.message || fallback
-  if (typeof data === 'string') return data
+  if (typeof data === 'string') {
+    if (data.trim().startsWith('<')) {
+      return `Server returned HTTP ${err?.response?.status || 'error'}. Please check the API URL configuration.`
+    }
+    return data
+  }
   if (data.detail) return data.detail
   if (data.message) return data.message
   if (Array.isArray(data.non_field_errors) && data.non_field_errors.length) {
