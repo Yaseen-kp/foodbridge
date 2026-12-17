@@ -17,17 +17,22 @@ class Command(BaseCommand):
         now = timezone.now()
 
         # 1. Admin account (never publicly registrable)
-        admin_user, _ = User.objects.get_or_create(
-            email='admin@foodbridge.org',
-            defaults={
-                'username': 'seethal',
-                'role': User.ROLE_ADMIN,
-                'is_staff': True,
-                'is_superuser': True,
-                'is_verified': True,
-                'phone': '+91 98000 00001',
-            },
-        )
+        admin_user = User.objects.filter(email='seethal@gmail.com').first()
+        if not admin_user:
+            legacy_admin = User.objects.filter(email='admin@foodbridge.org').first()
+            if legacy_admin:
+                legacy_admin.email = 'seethal@gmail.com'
+                admin_user = legacy_admin
+            else:
+                admin_user = User(
+                    email='seethal@gmail.com',
+                    username='seethal',
+                    role=User.ROLE_ADMIN,
+                    is_staff=True,
+                    is_superuser=True,
+                    is_verified=True,
+                    phone='+91 98000 00001',
+                )
         admin_user.username = 'seethal'
         admin_user.role = User.ROLE_ADMIN
         admin_user.is_staff = True
