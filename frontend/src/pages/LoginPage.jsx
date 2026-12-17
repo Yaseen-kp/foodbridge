@@ -55,13 +55,15 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">
+              Email or Username
+            </label>
             <input
-              type="email"
+              type="text"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.org"
+              placeholder="you@example.org or username"
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
             />
           </div>

@@ -17,10 +17,10 @@ class Command(BaseCommand):
         now = timezone.now()
 
         # 1. Admin account (never publicly registrable)
-        admin_user, created = User.objects.get_or_create(
+        admin_user, _ = User.objects.get_or_create(
             email='admin@foodbridge.org',
             defaults={
-                'username': 'foodbridge_admin',
+                'username': 'seethal',
                 'role': User.ROLE_ADMIN,
                 'is_staff': True,
                 'is_superuser': True,
@@ -28,13 +28,17 @@ class Command(BaseCommand):
                 'phone': '+91 98000 00001',
             },
         )
-        if created:
-            admin_user.set_password('Admin@12345')
-            admin_user.save()
+        admin_user.username = 'seethal'
+        admin_user.role = User.ROLE_ADMIN
+        admin_user.is_staff = True
+        admin_user.is_superuser = True
+        admin_user.is_verified = True
+        admin_user.set_password('seethal123')
+        admin_user.save()
         UserProfile.objects.update_or_create(
             user=admin_user,
             defaults={
-                'full_name': 'Platform Administrator',
+                'full_name': 'Seethal',
                 'organization_name': 'Food Bridge HQ',
                 'entity_type': 'ngo',
                 'city': 'Kochi',

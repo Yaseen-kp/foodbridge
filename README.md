@@ -60,7 +60,7 @@ npm run dev
 ```
 
 ### 4. Seeded Development Accounts (created via `seed_data` CLI)
-- **Admin:** `admin@foodbridge.org` / `Admin@12345` *(public admin registration is disabled)*
+- **Admin:** `seethal` (`admin@foodbridge.org`) / `seethal123` *(public admin registration is disabled)*
 - **Donor:** `donor@greenplate.org` / `Donor@12345`
 - **Recipient:** `care@hopehaven.org` / `Recipient@12345`
 

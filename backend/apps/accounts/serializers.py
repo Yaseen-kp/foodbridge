@@ -156,16 +156,22 @@ class RegisterSerializer(serializers.Serializer):
 
 
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    email = serializers.CharField()
     password = serializers.CharField(write_only=True)
 
     def validate(self, attrs):
-        email = attrs.get('email', '').strip().lower()
+        identifier = attrs.get('email', '').strip()
         password = attrs.get('password')
 
-        user = authenticate(username=email, password=password)
+        lookup_email = identifier.lower()
+        if '@' not in identifier:
+            matched_user = User.objects.filter(username__iexact=identifier).first()
+            if matched_user:
+                lookup_email = matched_user.email
+
+        user = authenticate(username=lookup_email, password=password)
         if not user:
-            raise serializers.ValidationError('Invalid email or password.')
+            raise serializers.ValidationError('Invalid username/email or password.')
         if not user.is_active:
             raise serializers.ValidationError('This account has been deactivated. Contact support.')
 
