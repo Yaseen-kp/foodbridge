@@ -5,6 +5,57 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+class IdempotentAddField(migrations.AddField):
+    """Add a column only if it does not already exist (recovers from partial MySQL/TiDB DDL)."""
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        if not schema_editor.collect_sql:
+            to_model = to_state.apps.get_model(app_label, self.model_name)
+            field = to_model._meta.get_field(self.name)
+            table = to_model._meta.db_table
+            with schema_editor.connection.cursor() as cursor:
+                existing_cols = {
+                    col.name
+                    for col in schema_editor.connection.introspection.get_table_description(cursor, table)
+                }
+            if field.column in existing_cols:
+                return
+        super().database_forwards(app_label, schema_editor, from_state, to_state)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        if not schema_editor.collect_sql:
+            from_model = from_state.apps.get_model(app_label, self.model_name)
+            field = from_model._meta.get_field(self.name)
+            table = from_model._meta.db_table
+            with schema_editor.connection.cursor() as cursor:
+                existing_cols = {
+                    col.name
+                    for col in schema_editor.connection.introspection.get_table_description(cursor, table)
+                }
+            if field.column not in existing_cols:
+                return
+        super().database_backwards(app_label, schema_editor, from_state, to_state)
+
+
+class IdempotentAlterField(migrations.AlterField):
+    """Add FK constraint only if it does not already exist on the column."""
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        if not schema_editor.collect_sql:
+            to_model = to_state.apps.get_model(app_label, self.model_name)
+            field = to_model._meta.get_field(self.name)
+            table = to_model._meta.db_table
+            with schema_editor.connection.cursor() as cursor:
+                constraints = schema_editor.connection.introspection.get_constraints(cursor, table)
+            has_fk = any(
+                c.get('foreign_key') and c.get('columns') == [field.column]
+                for c in constraints.values()
+            )
+            if has_fk:
+                return
+        super().database_forwards(app_label, schema_editor, from_state, to_state)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -13,57 +64,57 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='delivered_at',
             field=models.DateTimeField(blank=True, null=True),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='delivery_address',
             field=models.TextField(blank=True, null=True),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='delivery_latitude',
             field=models.DecimalField(blank=True, decimal_places=6, max_digits=9, null=True),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='delivery_longitude',
             field=models.DecimalField(blank=True, decimal_places=6, max_digits=9, null=True),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='delivery_status',
             field=models.CharField(choices=[('none', 'Self Pickup'), ('awaiting_volunteer', 'Awaiting Volunteer'), ('accepted', 'Volunteer Accepted'), ('picked_up', 'Received by Volunteer'), ('delivered', 'Delivered')], db_index=True, default='none', max_length=25),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='fulfillment_type',
             field=models.CharField(choices=[('self_pickup', 'Self Pickup'), ('delivery', 'Volunteer Delivery')], db_index=True, default='self_pickup', max_length=20),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='picked_up_at',
             field=models.DateTimeField(blank=True, null=True),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='volunteer',
             field=models.ForeignKey(blank=True, db_constraint=False, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='volunteer_deliveries', to=settings.AUTH_USER_MODEL),
         ),
-        migrations.AlterField(
+        IdempotentAlterField(
             model_name='foodrequest',
             name='volunteer',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='volunteer_deliveries', to=settings.AUTH_USER_MODEL),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='volunteer_accepted_at',
             field=models.DateTimeField(blank=True, null=True),
         ),
-        migrations.AddField(
+        IdempotentAddField(
             model_name='foodrequest',
             name='volunteer_note',
             field=models.TextField(blank=True, null=True),
