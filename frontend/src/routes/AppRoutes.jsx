@@ -12,12 +12,18 @@ import { ProfileSettingsPage } from '../pages/ProfileSettingsPage'
 import { RecipientDashboard } from '../pages/RecipientDashboard'
 import { RegisterPage } from '../pages/RegisterPage'
 import { VolunteerDashboard } from '../pages/VolunteerDashboard'
-import { ProtectedRoute } from './ProtectedRoute'
+import { GuestOnlyRoute, ProtectedRoute } from './ProtectedRoute'
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route element={<PublicLayout />}>
+      <Route
+        element={
+          <GuestOnlyRoute>
+            <PublicLayout />
+          </GuestOnlyRoute>
+        }
+      >
         <Route path="/" element={<HomePage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/available-food" element={<AvailableFoodPage />} />
@@ -62,7 +68,7 @@ export function AppRoutes() {
       <Route
         path="/profile"
         element={
-          <ProtectedRoute allowedRoles={['donor', 'recipient', 'admin']}>
+          <ProtectedRoute allowedRoles={['donor', 'recipient', 'volunteer', 'admin']}>
             <ProfileSettingsPage />
           </ProtectedRoute>
         }

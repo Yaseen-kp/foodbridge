@@ -4,6 +4,7 @@ import { Leaf, LogIn } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErrorMessage } from '../services/api'
+import { getDashboardPath } from '../routes/rolePaths'
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -22,10 +23,7 @@ export function LoginPage() {
     try {
       const user = await login({ email, password })
       showToast(`Welcome back, ${user.profile?.full_name || user.username}!`)
-      if (user.role === 'admin') navigate('/dashboard/admin')
-      else if (user.role === 'recipient') navigate('/dashboard/recipient')
-      else if (user.role === 'volunteer') navigate('/dashboard/volunteer')
-      else navigate('/dashboard/donor')
+      navigate(getDashboardPath(user.role), { replace: true })
     } catch (err) {
       const msg = extractErrorMessage(err, 'Invalid credentials.')
       setError(msg)

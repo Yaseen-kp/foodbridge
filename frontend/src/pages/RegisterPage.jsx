@@ -4,6 +4,7 @@ import { LocateFixed, UserPlus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErrorMessage } from '../services/api'
+import { getDashboardPath } from '../routes/rolePaths'
 import { getBrowserLocationWithAddress } from '../services/donationService'
 
 const DONOR_ENTITIES = [
@@ -102,13 +103,7 @@ export function RegisterPage() {
       }
       const user = await register(payload)
       showToast('Account created successfully!')
-      navigate(
-        user.role === 'recipient'
-          ? '/dashboard/recipient'
-          : user.role === 'volunteer'
-            ? '/dashboard/volunteer'
-            : '/dashboard/donor'
-      )
+      navigate(getDashboardPath(user.role), { replace: true })
     } catch (err) {
       const msg = extractErrorMessage(err)
       setError(msg)
