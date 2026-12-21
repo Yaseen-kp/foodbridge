@@ -13,6 +13,7 @@ import {
   PackagePlus,
   Star,
   Trash2,
+  Users,
   X,
 } from 'lucide-react'
 import { ComplaintModal } from '../components/ComplaintModal'
@@ -20,6 +21,7 @@ import { EnquiryChatBox } from '../components/EnquiryChatBox'
 import { EnquiryChatModal } from '../components/EnquiryChatModal'
 import { LocationPickerMap } from '../components/LeafletMap'
 import { LoadingSpinner } from '../components/LoadingSpinner'
+import { NearbyRecipientsModal } from '../components/NearbyRecipientsModal'
 import { DietaryBadge, StatusBadge } from '../components/StatusBadge'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -82,6 +84,7 @@ export function DonorDashboard() {
   const [actionNotes, setActionNotes] = useState({})
   const [unreadChats, setUnreadChats] = useState(0)
   const [chatTarget, setChatTarget] = useState(null)
+  const [nearbyTarget, setNearbyTarget] = useState(null)
 
   const handleMapLocationChange = async (lat, lng) => {
     setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))
@@ -379,23 +382,37 @@ export function DonorDashboard() {
                       </div>
                     </div>
 
-                    <div className="flex gap-2 border-t border-slate-100 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(item)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteListing(item.id)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </button>
+                    <div className="space-y-2 border-t border-slate-100 pt-3">
+                      {!item.is_expired &&
+                        item.available_quantity > 0 &&
+                        ['available', 'partially_claimed'].includes(item.status) && (
+                          <button
+                            type="button"
+                            onClick={() => setNearbyTarget(item)}
+                            className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-[#166534] hover:bg-emerald-100 cursor-pointer"
+                          >
+                            <Users className="h-3.5 w-3.5" />
+                            Nearby Eligible Recipients
+                          </button>
+                        )}
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(item)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteListing(item.id)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))
@@ -893,6 +910,14 @@ export function DonorDashboard() {
             setChatTarget(null)
             loadAll()
           }}
+        />
+      )}
+
+      {nearbyTarget && (
+        <NearbyRecipientsModal
+          listing={nearbyTarget}
+          onClose={() => setNearbyTarget(null)}
+          onInformed={loadAll}
         />
       )}
     </DashboardLayout>

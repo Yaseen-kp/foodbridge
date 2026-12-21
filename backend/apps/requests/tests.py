@@ -273,3 +273,52 @@ class FoodBridgeWorkflowTests(APITestCase):
         thread_detail = self.client.get(f'/api/requests/chats/{thread_id}/')
         self.assertEqual(thread_detail.status_code, status.HTTP_200_OK)
         self.assertEqual(len(thread_detail.data['messages']), 2)
+
+        # 12. Test nearby eligible recipients matching (people_count <= available_quantity)
+        # Current listing_id has 60 available meals.
+        # Set rec1 people_count = 45 (eligible <= 60) and create rec_large with 90 (ineligible > 60)
+        rec_user = User.objects.get(email='rec1@test.org')
+        rec_user.profile.people_count = 45
+        rec_user.profile.latitude = '9.990000'
+        rec_user.profile.longitude = '76.300000'
+        rec_user.profile.save()
+
+        rec_large = User.objects.create_user(
+            email='large_orphanage@test.org',
+            password='Password123!',
+            role='recipient',
+            is_verified=True,
+        )
+        UserProfile.objects.create(
+            user=rec_large,
+            full_name='Large Orphanage',
+            organization_name='Big Care Orphanage',
+            entity_type='orphanage',
+            city='Kochi',
+            people_count=90,
+            latitude='9.985000',
+            longitude='76.301000',
+        )
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {donor_token}')
+        nearby_resp = self.client.get(f'/api/donations/listings/{listing_id}/nearby-recipients/')
+        self.assertEqual(nearby_resp.status_code, status.HTTP_200_OK)
+        returned_ids = [r['id'] for r in nearby_resp.data['results']]
+        self.assertIn(rec_user.id, returned_ids)
+        self.assertNotIn(rec_large.id, returned_ids)
+
+        # Trying to inform rec_large (90 > 60) must be blocked
+        bad_inform = self.client.post(
+            f'/api/donations/listings/{listing_id}/inform-recipient/',
+            {'recipient_id': rec_large.id},
+            format='json',
+        )
+        self.assertEqual(bad_inform.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Informing rec_user (45 <= 60) succeeds
+        good_inform = self.client.post(
+            f'/api/donations/listings/{listing_id}/inform-recipient/',
+            {'recipient_id': rec_user.id, 'message': 'Fresh meals ready for your 45 children!'},
+            format='json',
+        )
+        self.assertEqual(good_inform.status_code, status.HTTP_200_OK)

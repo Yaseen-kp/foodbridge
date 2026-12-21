@@ -129,7 +129,8 @@ class Command(BaseCommand):
                 'address': 'Civil Line Road, Kakkanad, Kochi, Kerala',
                 'latitude': 10.0159,
                 'longitude': 76.3419,
-                'bio': 'Caring for 85 children with daily nutrition and education.',
+                'people_count': 65,
+                'bio': 'Caring for 65 children with daily nutrition and education.',
             },
         )
 
@@ -155,7 +156,35 @@ class Command(BaseCommand):
                 'address': 'University Road, Kalamassery, Kochi, Kerala',
                 'latitude': 10.0548,
                 'longitude': 76.3220,
+                'people_count': 45,
                 'bio': 'Community student hostel supporting underprivileged scholars.',
+            },
+        )
+
+        rec3, r3_new = User.objects.get_or_create(
+            email='care@karunyashelter.org',
+            defaults={
+                'username': 'karunyashelter',
+                'role': User.ROLE_RECIPIENT,
+                'is_verified': True,
+                'phone': '+91 98555 66778',
+            },
+        )
+        if r3_new:
+            rec3.set_password('Recipient@12345')
+            rec3.save()
+        UserProfile.objects.update_or_create(
+            user=rec3,
+            defaults={
+                'full_name': 'Anitha Joseph',
+                'organization_name': 'Karunya Care Home',
+                'entity_type': 'ngo',
+                'city': 'Kochi',
+                'address': 'Changampuzha Park Road, Edappally, Kochi, Kerala',
+                'latitude': 10.0226,
+                'longitude': 76.3069,
+                'people_count': 30,
+                'bio': 'Senior care & community shelter serving 30 residents daily.',
             },
         )
 

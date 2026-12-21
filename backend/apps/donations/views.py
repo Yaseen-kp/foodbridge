@@ -7,8 +7,11 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from apps.accounts.permissions import IsDonor
-from apps.requests.models import FoodRequest
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
+from apps.requests.models import EnquiryMessage, EnquiryThread, FoodRequest
 from .models import FoodImage, FoodListing
 from .serializers import FoodImageSerializer, FoodListingSerializer
 from .services import expire_stale_listings, haversine_km, upload_food_image_to_cloudinary
@@ -357,4 +360,229 @@ class ReverseGeocodeView(APIView):
                 'city': city,
                 'display_name': payload.get('display_name', ''),
             }
+        )
+
+
+class NearbyEligibleRecipientsView(APIView):
+    """
+    List nearby fixed-resident recipients (orphanages, hostels, NGOs)
+    whose people_count <= listing.available_quantity.
+    """
+
+    permission_classes = [IsDonor]
+
+    def get(self, request, pk):
+        expire_stale_listings()
+        try:
+            listing = FoodListing.objects.select_related('donor', 'donor__profile').get(pk=pk)
+        except FoodListing.DoesNotExist:
+            return Response({'detail': 'Food listing not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if listing.donor_id != request.user.id:
+            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        radius_param = request.query_params.get('radius_km')
+        max_radius = None
+        if radius_param:
+            try:
+                max_radius = float(radius_param)
+            except (TypeError, ValueError):
+                max_radius = None
+
+        recipients = (
+            User.objects.filter(
+                role=User.ROLE_RECIPIENT,
+                is_active=True,
+                profile__people_count__isnull=False,
+                profile__people_count__gte=1,
+                profile__people_count__lte=listing.available_quantity,
+            )
+            .select_related('profile')
+            .distinct()
+        )
+
+        entity_filter = request.query_params.get('entity_type')
+        if entity_filter:
+            recipients = recipients.filter(profile__entity_type=entity_filter)
+
+        notified_ids = set(
+            Notification.objects.filter(
+                related_listing=listing,
+                title__startswith='Surplus Food Available Nearby:',
+            ).values_list('user_id', flat=True)
+        )
+
+        results = []
+        for rec in recipients:
+            prof = rec.profile
+            dist_km = None
+            if prof.latitude is not None and prof.longitude is not None:
+                dist_km = haversine_km(
+                    listing.latitude,
+                    listing.longitude,
+                    prof.latitude,
+                    prof.longitude,
+                )
+                if max_radius is not None and dist_km > max_radius:
+                    continue
+            elif max_radius is not None:
+                # If radius filter is active and recipient has no GPS, match by city if available
+                if not (
+                    listing.city
+                    and prof.city
+                    and listing.city.strip().lower() == prof.city.strip().lower()
+                ):
+                    continue
+
+            results.append(
+                {
+                    'id': rec.id,
+                    'full_name': prof.full_name,
+                    'organization_name': prof.organization_name or prof.full_name,
+                    'entity_type': prof.entity_type,
+                    'is_verified': rec.is_verified,
+                    'city': prof.city,
+                    'address': prof.address,
+                    'phone': rec.phone,
+                    'people_count': prof.people_count,
+                    'latitude': float(prof.latitude) if prof.latitude is not None else None,
+                    'longitude': float(prof.longitude) if prof.longitude is not None else None,
+                    'distance_km': dist_km,
+                    'already_informed': rec.id in notified_ids,
+                }
+            )
+
+        results.sort(
+            key=lambda x: (
+                x['distance_km'] is None,
+                x['distance_km'] if x['distance_km'] is not None else 999999,
+                -x['people_count'],
+            )
+        )
+
+        return Response(
+            {
+                'listing': {
+                    'id': listing.id,
+                    'title': listing.title,
+                    'available_quantity': listing.available_quantity,
+                    'unit': listing.unit,
+                    'status': listing.status,
+                    'city': listing.city,
+                    'latitude': float(listing.latitude),
+                    'longitude': float(listing.longitude),
+                },
+                'count': len(results),
+                'results': results,
+            }
+        )
+
+
+class InformRecipientView(APIView):
+    """Inform one or more eligible nearby recipients (people_count <= available_quantity)."""
+
+    permission_classes = [IsDonor]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        expire_stale_listings()
+        try:
+            listing = FoodListing.objects.select_for_update().select_related(
+                'donor', 'donor__profile'
+            ).get(pk=pk)
+        except FoodListing.DoesNotExist:
+            return Response({'detail': 'Food listing not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if listing.donor_id != request.user.id:
+            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if (
+            listing.is_expired
+            or listing.status in (FoodListing.STATUS_EXPIRED, FoodListing.STATUS_CANCELLED, FoodListing.STATUS_CLAIMED)
+            or listing.available_quantity < 1
+        ):
+            return Response(
+                {'detail': 'Cannot inform recipients because this listing is no longer available.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        recipient_ids = request.data.get('recipient_ids')
+        if not recipient_ids and request.data.get('recipient_id'):
+            recipient_ids = [request.data.get('recipient_id')]
+
+        if not isinstance(recipient_ids, list) or len(recipient_ids) == 0:
+            return Response(
+                {'detail': 'Provide recipient_id or recipient_ids.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        custom_msg = (request.data.get('message') or '').strip()
+        donor_profile = getattr(request.user, 'profile', None)
+        donor_name = (
+            (donor_profile.organization_name or donor_profile.full_name)
+            if donor_profile
+            else request.user.username
+        )
+
+        informed = []
+        for rec_id in recipient_ids:
+            try:
+                rec = User.objects.select_related('profile').get(
+                    pk=rec_id, role=User.ROLE_RECIPIENT, is_active=True
+                )
+            except (User.DoesNotExist, TypeError, ValueError):
+                return Response(
+                    {'detail': f'Recipient {rec_id} not found.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            people_count = getattr(getattr(rec, 'profile', None), 'people_count', None)
+            if not people_count or people_count < 1:
+                return Response(
+                    {'detail': 'Recipient does not have a fixed people count set.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if people_count > listing.available_quantity:
+                org = rec.profile.organization_name or rec.profile.full_name
+                return Response(
+                    {
+                        'detail': f'Cannot inform {org}: resident count ({people_count}) exceeds available food quantity ({listing.available_quantity} {listing.unit}).'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            org_name = rec.profile.organization_name or rec.profile.full_name
+            note_text = (
+                custom_msg
+                or f'Hi {org_name}, we have {listing.available_quantity} {listing.unit} of "{listing.title}" available at {listing.pickup_address} — enough for all {people_count} residents. Request on Food Bridge if needed!'
+            )
+
+            create_notification(
+                user=rec,
+                title=f'Surplus Food Available Nearby: {listing.title}',
+                message=f'{donor_name}: {note_text}',
+                notification_type='system',
+                related_listing=listing,
+            )
+
+            thread, _ = EnquiryThread.objects.get_or_create(
+                listing=listing,
+                donor=request.user,
+                recipient=rec,
+            )
+            EnquiryMessage.objects.create(
+                thread=thread,
+                sender=request.user,
+                body=note_text,
+            )
+            thread.save(update_fields=['updated_at'])
+            informed.append({'recipient_id': rec.id, 'organization_name': org_name})
+
+        return Response(
+            {
+                'message': f'Informed {len(informed)} eligible recipient(s).',
+                'informed': informed,
+            },
+            status=status.HTTP_200_OK,
         )

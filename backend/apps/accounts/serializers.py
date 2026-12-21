@@ -19,6 +19,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'latitude',
             'longitude',
             'bio',
+            'people_count',
             'avatar_url',
             'fcm_token',
             'created_at',
@@ -88,6 +89,7 @@ class RegisterSerializer(serializers.Serializer):
     longitude = serializers.DecimalField(
         max_digits=9, decimal_places=6, required=False, allow_null=True
     )
+    people_count = serializers.IntegerField(min_value=1, required=False, allow_null=True)
 
     def validate_email(self, value):
         normalized = value.strip().lower()
@@ -125,6 +127,7 @@ class RegisterSerializer(serializers.Serializer):
         city = validated_data.pop('city', '')
         latitude = validated_data.pop('latitude', None)
         longitude = validated_data.pop('longitude', None)
+        people_count = validated_data.pop('people_count', None)
         phone = validated_data.pop('phone', '')
         username = validated_data.pop('username', '').strip()
         email = validated_data.pop('email')
@@ -151,6 +154,7 @@ class RegisterSerializer(serializers.Serializer):
             city=city,
             latitude=latitude,
             longitude=longitude,
+            people_count=people_count,
         )
         return user
 
@@ -199,7 +203,9 @@ class ProfileUpdateSerializer(serializers.Serializer):
     longitude = serializers.DecimalField(
         max_digits=9, decimal_places=6, required=False, allow_null=True
     )
+    people_count = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     bio = serializers.CharField(required=False, allow_blank=True)
+    people_count = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     avatar_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
     fcm_token = serializers.CharField(max_length=255, required=False, allow_blank=True)
 

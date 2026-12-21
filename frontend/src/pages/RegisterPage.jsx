@@ -34,6 +34,7 @@ export function RegisterPage() {
     phone: '',
     city: '',
     address: '',
+    people_count: '',
     latitude: null,
     longitude: null,
     password: '',
@@ -81,7 +82,14 @@ export function RegisterPage() {
     }
     setLoading(true)
     try {
-      const user = await register(form)
+      const payload = {
+        ...form,
+        people_count:
+          form.role === 'recipient' && form.people_count !== ''
+            ? Number(form.people_count)
+            : null,
+      }
+      const user = await register(payload)
       showToast('Account created successfully!')
       navigate(user.role === 'recipient' ? '/dashboard/recipient' : '/dashboard/donor')
     } catch (err) {
@@ -214,6 +222,24 @@ export function RegisterPage() {
               />
             </div>
           </div>
+
+          {form.role === 'recipient' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Number of People / Residents{' '}
+                {['orphanage', 'hostel', 'ngo'].includes(form.entity_type) ? '*' : '(optional)'}
+              </label>
+              <input
+                type="number"
+                min={1}
+                required={['orphanage', 'hostel', 'ngo'].includes(form.entity_type)}
+                value={form.people_count}
+                onChange={(e) => setForm({ ...form, people_count: e.target.value })}
+                placeholder="e.g. 60 (used so donors can notify you when enough food is available)"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
+              />
+            </div>
+          )}
 
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">

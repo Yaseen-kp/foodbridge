@@ -21,6 +21,7 @@ export function ProfileSettingsPage() {
     city: user?.profile?.city || '',
     address: user?.profile?.address || '',
     bio: user?.profile?.bio || '',
+    people_count: user?.profile?.people_count ?? '',
     latitude: user?.profile?.latitude ? Number(user.profile.latitude) : 9.9816,
     longitude: user?.profile?.longitude ? Number(user.profile.longitude) : 76.2999,
   })
@@ -94,7 +95,14 @@ export function ProfileSettingsPage() {
     e.preventDefault()
     setSavingProfile(true)
     try {
-      await authService.updateMe(profileForm)
+      const payload = {
+        ...profileForm,
+        people_count:
+          profileForm.people_count !== '' && profileForm.people_count != null
+            ? Number(profileForm.people_count)
+            : null,
+      }
+      await authService.updateMe(payload)
       await refreshUser()
       showToast('Profile saved!')
     } catch (err) {
@@ -195,6 +203,24 @@ export function ProfileSettingsPage() {
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
             />
           </div>
+
+          {user?.role === 'recipient' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Fixed Number of People / Residents
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={profileForm.people_count}
+                onChange={(e) =>
+                  setProfileForm({ ...profileForm, people_count: e.target.value })
+                }
+                placeholder="e.g. 65 (used by donors to match surplus quantity)"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Bio / About</label>

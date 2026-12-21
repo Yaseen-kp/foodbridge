@@ -44,6 +44,16 @@ export const donationService = {
     })
     return data
   },
+  async getNearbyRecipients(listingId, params = {}) {
+    const { data } = await api.get(`/donations/listings/${listingId}/nearby-recipients/`, {
+      params,
+    })
+    return data
+  },
+  async informRecipient(listingId, payload) {
+    const { data } = await api.post(`/donations/listings/${listingId}/inform-recipient/`, payload)
+    return data
+  },
 }
 
 export function getBrowserLocationWithAddress() {
