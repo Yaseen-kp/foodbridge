@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LocateFixed, UserPlus } from 'lucide-react'
-import { LocationPickerMap } from '../components/LeafletMap'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErrorMessage } from '../services/api'
-import { donationService, getBrowserLocationWithAddress } from '../services/donationService'
+import { getBrowserLocationWithAddress } from '../services/donationService'
 
 const DONOR_ENTITIES = [
   { value: 'individual', label: 'Individual Donor' },
@@ -33,10 +32,10 @@ export function RegisterPage() {
     organization_name: '',
     email: '',
     phone: '',
-    city: 'Kochi',
+    city: '',
     address: '',
-    latitude: 9.9816,
-    longitude: 76.2999,
+    latitude: null,
+    longitude: null,
     password: '',
     confirm_password: '',
   })
@@ -65,27 +64,11 @@ export function RegisterPage() {
         address: loc.address || prev.address,
         city: loc.city || prev.city,
       }))
-      showToast(loc.address ? 'Location, address, and city captured!' : 'GPS coordinates captured!')
+      showToast(loc.address ? 'Address and city filled from your location!' : 'Location detected!')
     } catch {
-      showToast('Could not read GPS location. Click the map to set pin.', 'info')
+      showToast('Could not detect location automatically. Please type your city and address.', 'info')
     } finally {
       setLocating(false)
-    }
-  }
-
-  const handleMapLocationChange = async (lat, lng) => {
-    setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))
-    try {
-      const geo = await donationService.reverseGeocode(lat, lng)
-      setForm((prev) => ({
-        ...prev,
-        latitude: lat,
-        longitude: lng,
-        address: geo.address || prev.address,
-        city: geo.city || prev.city,
-      }))
-    } catch {
-      // ignore
     }
   }
 
@@ -233,21 +216,8 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Address</label>
-            <input
-              type="text"
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-              placeholder="Street, neighborhood, landmark"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-600">
-                Pin Your Location on Map (click or drag pin)
-              </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-600">Address</label>
               <button
                 type="button"
                 disabled={locating}
@@ -258,11 +228,12 @@ export function RegisterPage() {
                 {locating ? 'Locating...' : 'Use My Location'}
               </button>
             </div>
-            <LocationPickerMap
-              latitude={form.latitude}
-              longitude={form.longitude}
-              onChange={handleMapLocationChange}
-              height="200px"
+            <input
+              type="text"
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              placeholder="Street, neighborhood, landmark"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
             />
           </div>
 
