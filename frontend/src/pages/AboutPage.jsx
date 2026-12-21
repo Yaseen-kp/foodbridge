@@ -10,7 +10,7 @@ export function AboutPage() {
   }, [])
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-12">
+    <div className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10 space-y-12">
       <div className="grid gap-10 lg:grid-cols-2 items-center">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-[#166534]">

@@ -34,7 +34,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-100 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+      <div className="flex w-full items-center justify-between px-3 py-3 sm:px-5 lg:px-6 xl:px-8">
         <Link
           to={isAuthenticated ? dashboardPath : '/'}
           className="flex items-center gap-2.5"

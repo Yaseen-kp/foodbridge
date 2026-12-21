@@ -42,7 +42,7 @@ export function HowItWorksPage() {
   ]
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <div className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
       <div className="max-w-3xl">
         <span className="text-xs font-bold uppercase tracking-widest text-[#166534]">
           Platform Workflow

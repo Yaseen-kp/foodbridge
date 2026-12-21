@@ -82,7 +82,7 @@ export function HomePage() {
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#166534] via-[#14532d] to-[#0f3d21] text-white">
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#22C55E_1px,transparent_1px)] [background-size:24px_24px]" />
-        <div className="relative mx-auto max-w-7xl px-4 py-10 sm:py-16 sm:px-6 lg:px-8 lg:py-24">
+        <div className="relative w-full px-4 py-10 sm:py-16 sm:px-6 lg:px-8 lg:py-20 xl:px-10">
           <div className="grid items-center gap-8 sm:gap-12 lg:grid-cols-2">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 backdrop-blur">
@@ -161,7 +161,7 @@ export function HomePage() {
       </section>
 
       {/* Live Impact Statistics */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {impactCards.map((card) => {
             const Icon = card.icon
@@ -186,7 +186,7 @@ export function HomePage() {
       </section>
 
       {/* Project Introduction */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <section className="w-full px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
         <div className="rounded-3xl border border-emerald-100 bg-white p-8 sm:p-12 shadow-sm grid gap-8 lg:grid-cols-2 items-center">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-[#166534]">
@@ -243,7 +243,7 @@ export function HomePage() {
       </section>
 
       {/* How It Works */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <div className="text-center max-w-2xl mx-auto">
           <span className="text-xs font-bold uppercase tracking-widest text-[#166534]">
             Simple 3-Step Workflow
@@ -284,7 +284,7 @@ export function HomePage() {
       </section>
 
       {/* Recent Food Listings */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-[#166534]">

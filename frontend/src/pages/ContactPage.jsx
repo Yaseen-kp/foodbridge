@@ -26,7 +26,7 @@ export function ContactPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+    <div className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
       <div className="grid gap-10 lg:grid-cols-5">
         <div className="lg:col-span-2 space-y-6">
           <div>

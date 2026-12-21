@@ -8,7 +8,7 @@ export function Footer() {
 
   return (
     <footer className="border-t border-emerald-100 bg-[#0f3d21] text-emerald-50">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="md:col-span-2">
             <div className="flex items-center gap-2.5">

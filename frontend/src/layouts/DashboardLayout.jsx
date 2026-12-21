@@ -18,7 +18,7 @@ export function DashboardLayout({
   return (
     <div className="min-h-screen bg-[#F8FAF7] text-[#1E293B] flex flex-col">
       <Navbar />
-      <div className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <div className="w-full flex-1 px-3 py-4 sm:px-5 sm:py-6 lg:px-6 xl:px-8">
         {/* Header */}
         <div className="mb-5 sm:mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
