@@ -73,14 +73,14 @@ class FoodRequest(models.Model):
         default=DELIVERY_NONE,
         db_index=True,
     )
-    delivery_address = models.TextField(blank=True)
+    delivery_address = models.TextField(blank=True, null=True)
     delivery_latitude = models.DecimalField(
         max_digits=9, decimal_places=6, null=True, blank=True
     )
     delivery_longitude = models.DecimalField(
         max_digits=9, decimal_places=6, null=True, blank=True
     )
-    volunteer_note = models.TextField(blank=True)
+    volunteer_note = models.TextField(blank=True, null=True)
     message = models.TextField(blank=True)
     donor_note = models.TextField(blank=True)
     pickup_code = models.CharField(max_length=12, blank=True)
