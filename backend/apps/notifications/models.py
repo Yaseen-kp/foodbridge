@@ -12,6 +12,7 @@ class Notification(models.Model):
         ('pickup_completed', 'Pickup Completed'),
         ('verification_update', 'Verification Update'),
         ('complaint_update', 'Complaint Update'),
+        ('enquiry_message', 'Enquiry Message'),
         ('system', 'System'),
     )
 

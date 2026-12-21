@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import FoodRequest
+from .models import EnquiryMessage, EnquiryThread, FoodRequest
 
 
 class FoodRequestCreateSerializer(serializers.Serializer):
@@ -110,3 +110,116 @@ class FoodRequestSerializer(serializers.ModelSerializer):
 
     def get_feedback_rating(self, obj):
         return obj.feedback.rating if hasattr(obj, 'feedback') else None
+
+
+def _display_name(user):
+    profile = getattr(user, 'profile', None)
+    if profile:
+        return profile.organization_name or profile.full_name or user.username
+    return user.username
+
+
+class EnquiryMessageSerializer(serializers.ModelSerializer):
+    sender_name = serializers.SerializerMethodField()
+    sender_role = serializers.CharField(source='sender.role', read_only=True)
+    is_mine = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EnquiryMessage
+        fields = [
+            'id',
+            'thread',
+            'sender',
+            'sender_name',
+            'sender_role',
+            'is_mine',
+            'body',
+            'is_read',
+            'created_at',
+        ]
+        read_only_fields = ['id', 'thread', 'sender', 'is_read', 'created_at']
+
+    def get_sender_name(self, obj):
+        return _display_name(obj.sender)
+
+    def get_is_mine(self, obj):
+        request = self.context.get('request')
+        return bool(request and request.user.is_authenticated and obj.sender_id == request.user.id)
+
+
+class EnquiryThreadSerializer(serializers.ModelSerializer):
+    listing_title = serializers.CharField(source='listing.title', read_only=True)
+    listing_status = serializers.CharField(source='listing.status', read_only=True)
+    listing_available_quantity = serializers.IntegerField(
+        source='listing.available_quantity', read_only=True
+    )
+    listing_unit = serializers.CharField(source='listing.unit', read_only=True)
+    donor_name = serializers.SerializerMethodField()
+    recipient_name = serializers.SerializerMethodField()
+    other_party_name = serializers.SerializerMethodField()
+    other_party_role = serializers.SerializerMethodField()
+    last_message = serializers.SerializerMethodField()
+    unread_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EnquiryThread
+        fields = [
+            'id',
+            'listing',
+            'listing_title',
+            'listing_status',
+            'listing_available_quantity',
+            'listing_unit',
+            'donor',
+            'donor_name',
+            'recipient',
+            'recipient_name',
+            'other_party_name',
+            'other_party_role',
+            'last_message',
+            'unread_count',
+            'created_at',
+            'updated_at',
+        ]
+
+    def get_donor_name(self, obj):
+        return _display_name(obj.donor)
+
+    def get_recipient_name(self, obj):
+        return _display_name(obj.recipient)
+
+    def get_other_party_name(self, obj):
+        request = self.context.get('request')
+        if request and request.user.id == obj.donor_id:
+            return _display_name(obj.recipient)
+        return _display_name(obj.donor)
+
+    def get_other_party_role(self, obj):
+        request = self.context.get('request')
+        if request and request.user.id == obj.donor_id:
+            return obj.recipient.role
+        return obj.donor.role
+
+    def get_last_message(self, obj):
+        last = obj.messages.order_by('-created_at').first()
+        if not last:
+            return None
+        return {
+            'id': last.id,
+            'body': last.body,
+            'sender_id': last.sender_id,
+            'created_at': last.created_at,
+        }
+
+    def get_unread_count(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return 0
+        return obj.messages.filter(is_read=False).exclude(sender=request.user).count()
+
+
+class EnquiryThreadDetailSerializer(EnquiryThreadSerializer):
+    messages = EnquiryMessageSerializer(many=True, read_only=True)
+
+    class Meta(EnquiryThreadSerializer.Meta):
+        fields = EnquiryThreadSerializer.Meta.fields + ['messages']

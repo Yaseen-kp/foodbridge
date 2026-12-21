@@ -7,6 +7,7 @@ import {
   ImagePlus,
   Inbox,
   LocateFixed,
+  MessageCircle,
   MessageSquareWarning,
   Package,
   PackagePlus,
@@ -15,6 +16,8 @@ import {
   X,
 } from 'lucide-react'
 import { ComplaintModal } from '../components/ComplaintModal'
+import { EnquiryChatBox } from '../components/EnquiryChatBox'
+import { EnquiryChatModal } from '../components/EnquiryChatModal'
 import { LocationPickerMap } from '../components/LeafletMap'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { DietaryBadge, StatusBadge } from '../components/StatusBadge'
@@ -22,6 +25,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { DashboardLayout } from '../layouts/DashboardLayout'
 import { extractErrorMessage } from '../services/api'
+import { chatService } from '../services/chatService'
 import { complaintService } from '../services/complaintService'
 import { donationService, getBrowserLocationWithAddress } from '../services/donationService'
 import { feedbackService } from '../services/feedbackService'
@@ -76,6 +80,8 @@ export function DonorDashboard() {
   const [savingListing, setSavingListing] = useState(false)
   const [locating, setLocating] = useState(false)
   const [actionNotes, setActionNotes] = useState({})
+  const [unreadChats, setUnreadChats] = useState(0)
+  const [chatTarget, setChatTarget] = useState(null)
 
   const handleMapLocationChange = async (lat, lng) => {
     setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))
@@ -119,18 +125,20 @@ export function DonorDashboard() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [myListings, incoming, history, fb, comp] = await Promise.all([
+      const [myListings, incoming, history, fb, comp, chats] = await Promise.all([
         donationService.getMyListings(),
         requestService.getIncomingRequests(),
         donationService.getDonorHistory(),
         feedbackService.getFeedback(),
         complaintService.getComplaints(),
+        chatService.getThreads().catch(() => ({ total_unread: 0 })),
       ])
       setListings(Array.isArray(myListings) ? myListings : myListings.results || [])
       setIncomingRequests(Array.isArray(incoming) ? incoming : incoming.results || [])
       setHistoryData(history)
       setFeedbackList(fb.results || [])
       setComplaints(comp.results || [])
+      setUnreadChats(chats.total_unread || 0)
     } catch (err) {
       showToast(extractErrorMessage(err, 'Failed to load donor dashboard.'), 'error')
     } finally {
@@ -258,6 +266,7 @@ export function DonorDashboard() {
   const donorNavItems = [
     { id: 'listings', label: 'My Listings', icon: Package, badge: listings.length },
     { id: 'requests', label: 'Pickup Requests', icon: Inbox, badge: pendingCount || null },
+    { id: 'chats', label: 'Enquiry Chats', icon: MessageCircle, badge: unreadChats || null },
     {
       id: 'history',
       label: 'History & Ratings',
@@ -483,12 +492,28 @@ export function DonorDashboard() {
                           Mark Pickup Completed
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setChatTarget({
+                            listingId: req.listing,
+                            recipientId: req.recipient,
+                            title: req.listing_title,
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs font-semibold text-[#166534] hover:bg-emerald-100 cursor-pointer"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Chat
+                      </button>
                     </div>
                   </div>
                 ))
               )}
             </div>
           )}
+
+          {tab === 'chats' && <EnquiryChatBox onUnreadChange={setUnreadChats} />}
 
           {tab === 'history' && (
             <div className="grid gap-6 lg:grid-cols-2">
@@ -856,6 +881,18 @@ export function DonorDashboard() {
         <ComplaintModal
           onClose={() => setShowComplaintModal(false)}
           onCreated={loadAll}
+        />
+      )}
+
+      {chatTarget && (
+        <EnquiryChatModal
+          listingId={chatTarget.listingId}
+          recipientId={chatTarget.recipientId}
+          title={chatTarget.title}
+          onClose={() => {
+            setChatTarget(null)
+            loadAll()
+          }}
         />
       )}
     </DashboardLayout>

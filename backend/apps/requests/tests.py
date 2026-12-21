@@ -245,3 +245,31 @@ class FoodBridgeWorkflowTests(APITestCase):
         pub_stats = self.client.get('/api/dashboard/public-stats/')
         self.assertEqual(pub_stats.status_code, status.HTTP_200_OK)
         self.assertEqual(pub_stats.data['meals_redistributed'], 40)
+
+        # 11. Test donor-recipient enquiry chat workflow
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        chat_start = self.client.post(
+            '/api/requests/chats/start/',
+            {'listing_id': listing_id, 'message': 'Are disposable containers included?'},
+            format='json',
+        )
+        self.assertEqual(chat_start.status_code, status.HTTP_200_OK)
+        thread_id = chat_start.data['id']
+        self.assertEqual(len(chat_start.data['messages']), 1)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {donor_token}')
+        donor_threads = self.client.get('/api/requests/chats/')
+        self.assertEqual(donor_threads.status_code, status.HTTP_200_OK)
+        self.assertEqual(donor_threads.data['total_unread'], 1)
+
+        reply_resp = self.client.post(
+            f'/api/requests/chats/{thread_id}/messages/',
+            {'body': 'Yes, everything is packed in sealed food-grade boxes.'},
+            format='json',
+        )
+        self.assertEqual(reply_resp.status_code, status.HTTP_201_CREATED)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        thread_detail = self.client.get(f'/api/requests/chats/{thread_id}/')
+        self.assertEqual(thread_detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(thread_detail.data['messages']), 2)

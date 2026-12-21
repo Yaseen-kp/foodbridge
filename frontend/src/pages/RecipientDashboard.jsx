@@ -6,12 +6,15 @@ import {
   History,
   LocateFixed,
   MapPin,
+  MessageCircle,
   MessageSquareWarning,
   Search,
   Star,
   XCircle,
 } from 'lucide-react'
 import { ComplaintModal } from '../components/ComplaintModal'
+import { EnquiryChatBox } from '../components/EnquiryChatBox'
+import { EnquiryChatModal } from '../components/EnquiryChatModal'
 import { FoodCard } from '../components/FoodCard'
 import { FoodDetailModal } from '../components/FoodDetailModal'
 import { NearbyDonationsMap } from '../components/LeafletMap'
@@ -22,6 +25,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { DashboardLayout } from '../layouts/DashboardLayout'
 import { extractErrorMessage } from '../services/api'
+import { chatService } from '../services/chatService'
 import { complaintService } from '../services/complaintService'
 import { donationService } from '../services/donationService'
 import { requestService } from '../services/requestService'
@@ -49,6 +53,8 @@ export function RecipientDashboard() {
   const [selectedListing, setSelectedListing] = useState(null)
   const [ratingRequest, setRatingRequest] = useState(null)
   const [showComplaintModal, setShowComplaintModal] = useState(false)
+  const [unreadChats, setUnreadChats] = useState(0)
+  const [chatTarget, setChatTarget] = useState(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -63,14 +69,16 @@ export function RecipientDashboard() {
         if (radiusKm) params.radius_km = radiusKm
       }
 
-      const [listingsRes, requestsRes, complaintsRes] = await Promise.all([
+      const [listingsRes, requestsRes, complaintsRes, chatsRes] = await Promise.all([
         donationService.getListings(params),
         requestService.getMyRequests(),
         complaintService.getComplaints(),
+        chatService.getThreads().catch(() => ({ total_unread: 0 })),
       ])
       setListings(listingsRes.results || [])
       setMyRequests(Array.isArray(requestsRes) ? requestsRes : requestsRes.results || [])
       setComplaints(complaintsRes.results || [])
+      setUnreadChats(chatsRes.total_unread || 0)
     } catch (err) {
       showToast(extractErrorMessage(err), 'error')
     } finally {
@@ -113,6 +121,7 @@ export function RecipientDashboard() {
   const recipientNavItems = [
     { id: 'discover', label: 'Nearby Food', icon: Compass, badge: listings.length },
     { id: 'requests', label: 'My Requests', icon: ClipboardList, badge: activeRequests.length || null },
+    { id: 'chats', label: 'Enquiry Chats', icon: MessageCircle, badge: unreadChats || null },
     { id: 'history', label: 'Collection History', icon: History, badge: completedRequests.length },
     { id: 'complaints', label: 'My Reports', icon: MessageSquareWarning, badge: complaints.length },
   ]
@@ -308,6 +317,16 @@ export function RecipientDashboard() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setChatTarget({ listingId: req.listing, title: req.listing_title })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs font-semibold text-[#166534] hover:bg-emerald-100 cursor-pointer"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        Chat with Donor
+                      </button>
                       {['pending', 'approved'].includes(req.status) && (
                         <button
                           type="button"
@@ -340,6 +359,8 @@ export function RecipientDashboard() {
               )}
             </div>
           )}
+
+          {tab === 'chats' && <EnquiryChatBox onUnreadChange={setUnreadChats} />}
 
           {tab === 'history' && (
             <div className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-sm">
@@ -435,6 +456,17 @@ export function RecipientDashboard() {
         <ComplaintModal
           onClose={() => setShowComplaintModal(false)}
           onCreated={loadData}
+        />
+      )}
+
+      {chatTarget && (
+        <EnquiryChatModal
+          listingId={chatTarget.listingId}
+          title={chatTarget.title}
+          onClose={() => {
+            setChatTarget(null)
+            loadData()
+          }}
         />
       )}
     </DashboardLayout>

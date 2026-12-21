@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Clock, MapPin, ShieldCheck, Star, User, X } from 'lucide-react'
+import { Clock, MapPin, MessageCircle, ShieldCheck, Star, User, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErrorMessage } from '../services/api'
 import { requestService } from '../services/requestService'
+import { EnquiryChatModal } from './EnquiryChatModal'
 import { NearbyDonationsMap } from './LeafletMap'
 import { DietaryBadge, StatusBadge } from './StatusBadge'
 
@@ -20,6 +21,7 @@ export function FoodDetailModal({ listing, onClose, onRequested }) {
   const [quantity, setQuantity] = useState(Math.min(10, listing.available_quantity || 1))
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [showEnquiryChat, setShowEnquiryChat] = useState(false)
 
   if (!listing) return null
 
@@ -168,50 +170,64 @@ export function FoodDetailModal({ listing, onClose, onRequested }) {
 
             {user?.role === 'donor' ? null : canRequest ? (
               user?.role === 'recipient' || !isAuthenticated ? (
-                <form
-                  onSubmit={handleRequestSubmit}
-                  className="border-t border-slate-100 pt-4 space-y-3"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Quantity ({listing.unit})
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={listing.available_quantity}
-                        value={quantity}
-                        onChange={(e) => setQuantity(e.target.value)}
-                        required
-                        className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#166534] focus:outline-none"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Pickup Message (optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        placeholder="e.g. Will pick up in 30 mins"
-                        className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#166534] focus:outline-none"
-                      />
-                    </div>
-                  </div>
+                <div className="border-t border-slate-100 pt-4 space-y-3">
                   <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full min-h-[44px] rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60 cursor-pointer"
+                    type="button"
+                    onClick={() => {
+                      if (!isAuthenticated) {
+                        navigate('/login')
+                        return
+                      }
+                      setShowEnquiryChat(true)
+                    }}
+                    className="inline-flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-sm font-semibold text-[#166534] hover:bg-emerald-100 transition cursor-pointer"
                   >
-                    {!isAuthenticated
-                      ? 'Login as Recipient to Request Food'
-                      : submitting
-                        ? 'Submitting Request...'
-                        : 'Request Food Pickup'}
+                    <MessageCircle className="h-4 w-4" />
+                    {isAuthenticated ? 'Ask Donor (Enquiry Chat)' : 'Login to Enquire with Donor'}
                   </button>
-                </form>
+
+                  <form onSubmit={handleRequestSubmit} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          Quantity ({listing.unit})
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={listing.available_quantity}
+                          value={quantity}
+                          onChange={(e) => setQuantity(e.target.value)}
+                          required
+                          className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#166534] focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          Pickup Message (optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={message}
+                          onChange={(e) => setMessage(e.target.value)}
+                          placeholder="e.g. Will pick up in 30 mins"
+                          className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#166534] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full min-h-[44px] rounded-xl bg-[#166534] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60 cursor-pointer"
+                    >
+                      {!isAuthenticated
+                        ? 'Login as Recipient to Request Food'
+                        : submitting
+                          ? 'Submitting Request...'
+                          : 'Request Food Pickup'}
+                    </button>
+                  </form>
+                </div>
               ) : (
                 <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 text-center">
                   Signed in as <strong>{user.role}</strong>. Only recipient accounts can request food.
@@ -225,6 +241,14 @@ export function FoodDetailModal({ listing, onClose, onRequested }) {
           </div>
         </div>
       </div>
+
+      {showEnquiryChat && (
+        <EnquiryChatModal
+          listingId={listing.id}
+          title={listing.title}
+          onClose={() => setShowEnquiryChat(false)}
+        />
+      )}
     </div>
   )
 }

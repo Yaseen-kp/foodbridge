@@ -55,3 +55,56 @@ class FoodRequest(models.Model):
 
     def __str__(self):
         return f'{self.recipient.email} -> {self.listing.title} ({self.requested_quantity} {self.listing.unit}) [{self.status}]'
+
+
+class EnquiryThread(models.Model):
+    """Direct donor-recipient enquiry conversation tied to a food listing."""
+
+    listing = models.ForeignKey(
+        'donations.FoodListing',
+        on_delete=models.CASCADE,
+        related_name='enquiry_threads',
+    )
+    donor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='donor_enquiry_threads',
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='recipient_enquiry_threads',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True, db_index=True)
+
+    class Meta:
+        unique_together = ('listing', 'donor', 'recipient')
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f'Enquiry on {self.listing.title}: {self.recipient.email} <-> {self.donor.email}'
+
+
+class EnquiryMessage(models.Model):
+    """Individual chat message within an EnquiryThread."""
+
+    thread = models.ForeignKey(
+        EnquiryThread,
+        on_delete=models.CASCADE,
+        related_name='messages',
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='sent_enquiry_messages',
+    )
+    body = models.TextField()
+    is_read = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'{self.sender.email}: {self.body[:40]}'

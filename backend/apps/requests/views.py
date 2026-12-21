@@ -1,17 +1,25 @@
 import secrets
 import string
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from apps.accounts.permissions import IsDonor, IsRecipient
 from apps.donations.models import FoodListing
 from apps.donations.services import expire_stale_listings
 from apps.notifications.services import create_notification
-from .models import FoodRequest
-from .serializers import FoodRequestCreateSerializer, FoodRequestSerializer
+from .models import EnquiryMessage, EnquiryThread, FoodRequest
+from .serializers import (
+    EnquiryMessageSerializer,
+    EnquiryThreadDetailSerializer,
+    EnquiryThreadSerializer,
+    FoodRequestCreateSerializer,
+    FoodRequestSerializer,
+)
 
 
 def _generate_pickup_code():
@@ -397,4 +405,160 @@ class CancelFoodRequestView(APIView):
                 'message': 'Request cancelled.',
                 'request': FoodRequestSerializer(food_request, context={'request': request}).data,
             }
+        )
+
+
+def _sender_display_name(user):
+    profile = getattr(user, 'profile', None)
+    if profile:
+        return profile.organization_name or profile.full_name or user.username
+    return user.username
+
+
+class EnquiryThreadListView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role not in (User.ROLE_DONOR, User.ROLE_RECIPIENT):
+            return Response({'total_unread': 0, 'results': []})
+
+        threads = (
+            EnquiryThread.objects.filter(Q(donor=request.user) | Q(recipient=request.user))
+            .select_related('listing', 'donor', 'donor__profile', 'recipient', 'recipient__profile')
+            .prefetch_related('messages')
+        )
+        serialized = EnquiryThreadSerializer(threads, many=True, context={'request': request}).data
+        total_unread = sum(item['unread_count'] for item in serialized)
+        return Response({'total_unread': total_unread, 'results': serialized})
+
+
+class EnquiryThreadStartView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        if request.user.role not in (User.ROLE_DONOR, User.ROLE_RECIPIENT):
+            return Response(
+                {'detail': 'Only donors and recipients can participate in enquiry chats.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        listing_id = request.data.get('listing_id')
+        try:
+            listing = FoodListing.objects.select_related('donor', 'donor__profile').get(pk=listing_id)
+        except (FoodListing.DoesNotExist, TypeError, ValueError):
+            return Response({'detail': 'Food listing not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user.role == User.ROLE_RECIPIENT:
+            if listing.donor_id == request.user.id:
+                return Response(
+                    {'detail': 'You cannot chat with yourself.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            donor_user = listing.donor
+            recipient_user = request.user
+        else:
+            if listing.donor_id != request.user.id:
+                return Response(
+                    {'detail': 'Donors can only chat regarding their own food listings.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            recipient_id = request.data.get('recipient_id')
+            try:
+                recipient_user = User.objects.get(pk=recipient_id, role=User.ROLE_RECIPIENT)
+            except (User.DoesNotExist, TypeError, ValueError):
+                return Response(
+                    {'detail': 'Valid recipient_id is required.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            donor_user = request.user
+
+        thread, _ = EnquiryThread.objects.get_or_create(
+            listing=listing,
+            donor=donor_user,
+            recipient=recipient_user,
+        )
+
+        initial_message = (request.data.get('message') or '').strip()
+        if initial_message:
+            EnquiryMessage.objects.create(
+                thread=thread,
+                sender=request.user,
+                body=initial_message,
+            )
+            thread.save(update_fields=['updated_at'])
+            receiver = donor_user if request.user.id == recipient_user.id else recipient_user
+            create_notification(
+                user=receiver,
+                title=f'New Enquiry on "{listing.title}"',
+                message=f'{_sender_display_name(request.user)}: {initial_message[:120]}',
+                notification_type='enquiry_message',
+                related_listing=listing,
+            )
+
+        thread.messages.filter(is_read=False).exclude(sender=request.user).update(is_read=True)
+        return Response(
+            EnquiryThreadDetailSerializer(thread, context={'request': request}).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class EnquiryThreadDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        try:
+            thread = (
+                EnquiryThread.objects.select_related(
+                    'listing', 'donor', 'donor__profile', 'recipient', 'recipient__profile'
+                )
+                .prefetch_related('messages__sender__profile')
+                .get(pk=pk)
+            )
+        except EnquiryThread.DoesNotExist:
+            return Response({'detail': 'Chat thread not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user.id not in (thread.donor_id, thread.recipient_id):
+            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        thread.messages.filter(is_read=False).exclude(sender=request.user).update(is_read=True)
+        return Response(EnquiryThreadDetailSerializer(thread, context={'request': request}).data)
+
+
+class EnquiryMessageCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        try:
+            thread = EnquiryThread.objects.select_related(
+                'listing', 'donor', 'recipient'
+            ).get(pk=pk)
+        except EnquiryThread.DoesNotExist:
+            return Response({'detail': 'Chat thread not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user.id not in (thread.donor_id, thread.recipient_id):
+            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        body = (request.data.get('body') or '').strip()
+        if not body:
+            return Response({'detail': 'Message text cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        msg = EnquiryMessage.objects.create(
+            thread=thread,
+            sender=request.user,
+            body=body,
+        )
+        thread.save(update_fields=['updated_at'])
+
+        receiver = thread.donor if request.user.id == thread.recipient_id else thread.recipient
+        create_notification(
+            user=receiver,
+            title=f'New Message on "{thread.listing.title}"',
+            message=f'{_sender_display_name(request.user)}: {body[:120]}',
+            notification_type='enquiry_message',
+            related_listing=thread.listing,
+        )
+
+        return Response(
+            EnquiryMessageSerializer(msg, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
         )
