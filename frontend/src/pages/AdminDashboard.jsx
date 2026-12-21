@@ -183,7 +183,8 @@ export function AdminDashboard() {
                     {overview.users.total}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {overview.users.donors} Donors • {overview.users.recipients} Recipients
+                    {overview.users.donors} Donors • {overview.users.recipients} Recipients •{' '}
+                    {overview.users.volunteers ?? 0} Volunteers
                   </p>
                 </div>
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
@@ -361,6 +362,7 @@ export function AdminDashboard() {
                   <option value="">All Roles</option>
                   <option value="donor">Donors</option>
                   <option value="recipient">Recipients</option>
+                  <option value="volunteer">Volunteers</option>
                   <option value="admin">Admins</option>
                 </select>
               </div>

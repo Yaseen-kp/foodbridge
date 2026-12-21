@@ -23,6 +23,17 @@ class IsRecipient(BasePermission):
         )
 
 
+class IsVolunteer(BasePermission):
+    message = 'Only volunteers can perform this action.'
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.role == 'volunteer'
+        )
+
+
 class IsAdminRole(BasePermission):
     message = 'Admin privileges are required.'
 

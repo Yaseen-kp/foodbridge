@@ -322,3 +322,64 @@ class FoodBridgeWorkflowTests(APITestCase):
             format='json',
         )
         self.assertEqual(good_inform.status_code, status.HTTP_200_OK)
+
+        # 13. Test Volunteer registration & full delivery lifecycle
+        vol_resp = self.client.post(
+            '/api/auth/register/',
+            {
+                'email': 'vol1@test.org',
+                'password': 'Password123!',
+                'role': 'volunteer',
+                'full_name': 'Volunteer Rider',
+                'entity_type': 'individual',
+                'city': 'Kochi',
+                'address': 'Kaloor, Kochi',
+            },
+            format='json',
+        )
+        self.assertEqual(vol_resp.status_code, status.HTTP_201_CREATED)
+        vol_token = vol_resp.data['access']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {rec_token}')
+        del_req = self.client.post(
+            '/api/requests/',
+            {
+                'listing_id': listing_id,
+                'requested_quantity': 25,
+                'fulfillment_type': 'delivery',
+                'delivery_address': 'Bright Future Orphanage, Kakkanad, Kochi',
+            },
+            format='json',
+        )
+        self.assertEqual(del_req.status_code, status.HTTP_201_CREATED)
+        del_req_id = del_req.data['id']
+        self.assertEqual(del_req.data['delivery_status'], 'awaiting_volunteer')
+
+        # Volunteer sees available delivery & accepts
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {vol_token}')
+        avail_del = self.client.get('/api/requests/volunteer/available/')
+        self.assertEqual(avail_del.status_code, status.HTTP_200_OK)
+        self.assertTrue(any(d['id'] == del_req_id for d in avail_del.data['results']))
+
+        acc_resp = self.client.post(f'/api/requests/volunteer/{del_req_id}/accept/', {}, format='json')
+        self.assertEqual(acc_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(acc_resp.data['request']['delivery_status'], 'accepted')
+
+        # Receiving before donor approval must fail
+        early_rec = self.client.post(f'/api/requests/volunteer/{del_req_id}/receive/', {}, format='json')
+        self.assertEqual(early_rec.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Donor approves -> remaining 60 - 25 = 35
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {donor_token}')
+        self.client.post(f'/api/requests/{del_req_id}/approve/', {}, format='json')
+
+        # Volunteer receives food -> then delivers/places food -> completes request
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {vol_token}')
+        rec_food = self.client.post(f'/api/requests/volunteer/{del_req_id}/receive/', {}, format='json')
+        self.assertEqual(rec_food.status_code, status.HTTP_200_OK)
+        self.assertEqual(rec_food.data['request']['delivery_status'], 'picked_up')
+
+        del_food = self.client.post(f'/api/requests/volunteer/{del_req_id}/deliver/', {}, format='json')
+        self.assertEqual(del_food.status_code, status.HTTP_200_OK)
+        self.assertEqual(del_food.data['request']['delivery_status'], 'delivered')
+        self.assertEqual(del_food.data['request']['status'], 'completed')

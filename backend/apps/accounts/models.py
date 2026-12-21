@@ -36,11 +36,13 @@ class User(AbstractUser):
 
     ROLE_DONOR = 'donor'
     ROLE_RECIPIENT = 'recipient'
+    ROLE_VOLUNTEER = 'volunteer'
     ROLE_ADMIN = 'admin'
 
     ROLE_CHOICES = (
         (ROLE_DONOR, 'Donor'),
         (ROLE_RECIPIENT, 'Recipient'),
+        (ROLE_VOLUNTEER, 'Volunteer'),
         (ROLE_ADMIN, 'Admin'),
     )
 

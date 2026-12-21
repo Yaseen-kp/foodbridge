@@ -20,6 +20,11 @@ const RECIPIENT_ENTITIES = [
   { value: 'individual', label: 'Individual' },
 ]
 
+const VOLUNTEER_ENTITIES = [
+  { value: 'individual', label: 'Individual Volunteer' },
+  { value: 'ngo', label: 'NGO / Volunteer Group' },
+]
+
 export function RegisterPage() {
   const { register } = useAuth()
   const { showToast } = useToast()
@@ -44,13 +49,19 @@ export function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [locating, setLocating] = useState(false)
 
-  const entityOptions = form.role === 'donor' ? DONOR_ENTITIES : RECIPIENT_ENTITIES
+  const entityOptions =
+    form.role === 'donor'
+      ? DONOR_ENTITIES
+      : form.role === 'volunteer'
+        ? VOLUNTEER_ENTITIES
+        : RECIPIENT_ENTITIES
 
   const handleRoleChange = (role) => {
     setForm((prev) => ({
       ...prev,
       role,
-      entity_type: role === 'donor' ? 'restaurant' : 'orphanage',
+      entity_type:
+        role === 'donor' ? 'restaurant' : role === 'volunteer' ? 'individual' : 'orphanage',
     }))
   }
 
@@ -91,7 +102,13 @@ export function RegisterPage() {
       }
       const user = await register(payload)
       showToast('Account created successfully!')
-      navigate(user.role === 'recipient' ? '/dashboard/recipient' : '/dashboard/donor')
+      navigate(
+        user.role === 'recipient'
+          ? '/dashboard/recipient'
+          : user.role === 'volunteer'
+            ? '/dashboard/volunteer'
+            : '/dashboard/donor'
+      )
     } catch (err) {
       const msg = extractErrorMessage(err)
       setError(msg)
@@ -106,22 +123,27 @@ export function RegisterPage() {
       <div className="rounded-3xl border border-emerald-100 bg-white p-6 sm:p-10 shadow-sm">
         <h1 className="text-3xl font-extrabold text-[#1E293B]">Join Food Bridge</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Register as a food donor or recipient organization. Admin accounts cannot be publicly
-          registered.
+          Register as a food donor, recipient organization, or delivery volunteer. Admin accounts
+          cannot be publicly registered.
         </p>
 
         {/* Role Selector */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
             {
               id: 'donor',
-              title: 'I Want to Donate Food',
+              title: 'Donate Food',
               sub: 'Restaurants, caterers, events, individuals',
             },
             {
               id: 'recipient',
-              title: 'I Need Surplus Food',
+              title: 'Receive Food',
               sub: 'Orphanages, hostels, NGOs, individuals',
+            },
+            {
+              id: 'volunteer',
+              title: 'Volunteer Delivery',
+              sub: 'Pick up & deliver food to recipients',
             },
           ].map((opt) => (
             <button

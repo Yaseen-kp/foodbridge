@@ -265,6 +265,9 @@ export function RecipientDashboard() {
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={req.status} />
+                        {req.fulfillment_type === 'delivery' && (
+                          <StatusBadge status={req.delivery_status} />
+                        )}
                         {req.pickup_code && (
                           <span className="rounded-lg bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-[#166534]">
                             Pickup Code: {req.pickup_code}
@@ -282,6 +285,19 @@ export function RecipientDashboard() {
                         </strong>{' '}
                         from {req.donor_name}
                       </p>
+                      {req.fulfillment_type === 'delivery' && (
+                        <div className="rounded-xl bg-amber-50/70 border border-amber-100 p-2.5 text-xs text-slate-700 space-y-0.5">
+                          <p>
+                            <strong>Volunteer Delivery:</strong>{' '}
+                            {req.volunteer_name
+                              ? `${req.volunteer_name}${req.volunteer_phone ? ` (${req.volunteer_phone})` : ''}`
+                              : 'Awaiting volunteer acceptance'}
+                          </p>
+                          <p>
+                            <strong>Drop-off Address:</strong> {req.delivery_address}
+                          </p>
+                        </div>
+                      )}
                       {(req.status === 'approved' || req.status === 'completed') && (
                         <div className="mt-2 rounded-xl bg-[#F8FAF7] p-3 text-xs text-slate-700 space-y-1">
                           <p className="flex items-center gap-1.5">

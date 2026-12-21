@@ -23,7 +23,9 @@ export function ProtectedRoute({ allowedRoles, children }) {
         ? '/dashboard/admin'
         : user.role === 'recipient'
           ? '/dashboard/recipient'
-          : '/dashboard/donor'
+          : user.role === 'volunteer'
+            ? '/dashboard/volunteer'
+            : '/dashboard/donor'
     return <Navigate to={redirect} replace />
   }
 

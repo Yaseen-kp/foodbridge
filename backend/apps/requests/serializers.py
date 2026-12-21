@@ -6,6 +6,17 @@ class FoodRequestCreateSerializer(serializers.Serializer):
     listing_id = serializers.IntegerField()
     requested_quantity = serializers.IntegerField(min_value=1)
     message = serializers.CharField(required=False, allow_blank=True, default='')
+    fulfillment_type = serializers.ChoiceField(
+        choices=[FoodRequest.FULFILLMENT_SELF_PICKUP, FoodRequest.FULFILLMENT_DELIVERY],
+        default=FoodRequest.FULFILLMENT_SELF_PICKUP,
+    )
+    delivery_address = serializers.CharField(required=False, allow_blank=True, default='')
+    delivery_latitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, required=False, allow_null=True
+    )
+    delivery_longitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, required=False, allow_null=True
+    )
 
 
 class FoodRequestSerializer(serializers.ModelSerializer):
@@ -36,6 +47,10 @@ class FoodRequestSerializer(serializers.ModelSerializer):
     recipient_phone = serializers.CharField(source='recipient.phone', read_only=True)
     recipient_entity_type = serializers.SerializerMethodField()
     recipient_verified = serializers.BooleanField(source='recipient.is_verified', read_only=True)
+    volunteer_name = serializers.SerializerMethodField()
+    volunteer_phone = serializers.CharField(
+        source='volunteer.phone', read_only=True, default=''
+    )
 
     has_feedback = serializers.SerializerMethodField()
     feedback_rating = serializers.SerializerMethodField()
@@ -65,12 +80,24 @@ class FoodRequestSerializer(serializers.ModelSerializer):
             'recipient_phone',
             'recipient_entity_type',
             'recipient_verified',
+            'volunteer',
+            'volunteer_name',
+            'volunteer_phone',
             'requested_quantity',
             'status',
+            'fulfillment_type',
+            'delivery_status',
+            'delivery_address',
+            'delivery_latitude',
+            'delivery_longitude',
+            'volunteer_note',
             'message',
             'donor_note',
             'pickup_code',
             'approved_at',
+            'volunteer_accepted_at',
+            'picked_up_at',
+            'delivered_at',
             'completed_at',
             'has_feedback',
             'feedback_rating',
@@ -104,6 +131,11 @@ class FoodRequestSerializer(serializers.ModelSerializer):
     def get_recipient_entity_type(self, obj):
         profile = getattr(obj.recipient, 'profile', None)
         return profile.entity_type if profile else 'individual'
+
+    def get_volunteer_name(self, obj):
+        if not obj.volunteer:
+            return ''
+        return _display_name(obj.volunteer)
 
     def get_has_feedback(self, obj):
         return hasattr(obj, 'feedback')

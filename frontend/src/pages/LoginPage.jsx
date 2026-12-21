@@ -24,6 +24,7 @@ export function LoginPage() {
       showToast(`Welcome back, ${user.profile?.full_name || user.username}!`)
       if (user.role === 'admin') navigate('/dashboard/admin')
       else if (user.role === 'recipient') navigate('/dashboard/recipient')
+      else if (user.role === 'volunteer') navigate('/dashboard/volunteer')
       else navigate('/dashboard/donor')
     } catch (err) {
       const msg = extractErrorMessage(err, 'Invalid credentials.')

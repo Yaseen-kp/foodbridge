@@ -14,15 +14,20 @@ export function Navbar() {
       ? '/dashboard/admin'
       : user?.role === 'recipient'
         ? '/dashboard/recipient'
-        : '/dashboard/donor'
+        : user?.role === 'volunteer'
+          ? '/dashboard/volunteer'
+          : '/dashboard/donor'
 
   const isDonor = user?.role === 'donor'
+  const isVolunteer = user?.role === 'volunteer'
 
   const navLinks = [
     { to: '/', label: 'Home' },
     isDonor
       ? { to: '/dashboard/donor', label: 'My Donations' }
-      : { to: '/available-food', label: 'Available Food' },
+      : isVolunteer
+        ? { to: '/dashboard/volunteer', label: 'Volunteer Panel' }
+        : { to: '/available-food', label: 'Available Food' },
     { to: '/how-it-works', label: 'How It Works' },
     { to: '/about', label: 'About Us' },
     { to: '/contact', label: 'Contact' },

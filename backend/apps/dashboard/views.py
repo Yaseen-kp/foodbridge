@@ -123,6 +123,7 @@ class AdminOverviewView(APIView):
                     'total': User.objects.count(),
                     'donors': users_by_role.get('donor', 0),
                     'recipients': users_by_role.get('recipient', 0),
+                    'volunteers': users_by_role.get('volunteer', 0),
                     'admins': users_by_role.get('admin', 0),
                     'verified_recipients': verified_recipients,
                     'pending_verifications': pending_verifications,

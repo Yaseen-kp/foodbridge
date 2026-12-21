@@ -13,6 +13,8 @@ class Notification(models.Model):
         ('verification_update', 'Verification Update'),
         ('complaint_update', 'Complaint Update'),
         ('enquiry_message', 'Enquiry Message'),
+        ('delivery_available', 'Delivery Available'),
+        ('delivery_update', 'Delivery Update'),
         ('system', 'System'),
     )
 

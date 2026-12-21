@@ -188,6 +188,33 @@ class Command(BaseCommand):
             },
         )
 
+        # 4. Volunteer
+        vol1, v1_new = User.objects.get_or_create(
+            email='volunteer@foodbridge.org',
+            defaults={
+                'username': 'vishnu_volunteer',
+                'role': User.ROLE_VOLUNTEER,
+                'is_verified': True,
+                'phone': '+91 98666 77889',
+            },
+        )
+        if v1_new:
+            vol1.set_password('Volunteer@12345')
+            vol1.save()
+        UserProfile.objects.update_or_create(
+            user=vol1,
+            defaults={
+                'full_name': 'Vishnu Menon',
+                'organization_name': 'Kochi Food Rescue Volunteers',
+                'entity_type': 'individual',
+                'city': 'Kochi',
+                'address': 'Kaloor Junction, Kochi, Kerala',
+                'latitude': 9.9950,
+                'longitude': 76.2920,
+                'bio': 'Volunteer rider helping deliver surplus food safely across Ernakulam.',
+            },
+        )
+
         # Verifications
         OrganizationVerification.objects.filter(
             user=rec1, registration_number='NGO-KA-2021-8841'

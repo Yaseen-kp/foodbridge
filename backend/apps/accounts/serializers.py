@@ -73,7 +73,7 @@ class RegisterSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=150, required=False, allow_blank=True)
     password = serializers.CharField(write_only=True, min_length=6)
     confirm_password = serializers.CharField(write_only=True, min_length=6, required=False)
-    role = serializers.ChoiceField(choices=['donor', 'recipient'])
+    role = serializers.ChoiceField(choices=['donor', 'recipient', 'volunteer'])
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     full_name = serializers.CharField(max_length=150)
     organization_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
@@ -98,8 +98,10 @@ class RegisterSerializer(serializers.Serializer):
         return normalized
 
     def validate_role(self, value):
-        if value not in ('donor', 'recipient'):
-            raise serializers.ValidationError('Public registration is only permitted for donors and recipients.')
+        if value not in ('donor', 'recipient', 'volunteer'):
+            raise serializers.ValidationError(
+                'Public registration is only permitted for donors, recipients, and volunteers.'
+            )
         return value
 
     def validate(self, attrs):
@@ -111,10 +113,13 @@ class RegisterSerializer(serializers.Serializer):
         entity_type = attrs.get('entity_type', 'individual')
         donor_entities = {'individual', 'restaurant', 'caterer', 'event_organizer'}
         recipient_entities = {'individual', 'orphanage', 'hostel', 'ngo'}
+        volunteer_entities = {'individual', 'ngo'}
         if role == 'donor' and entity_type not in donor_entities:
             raise serializers.ValidationError({'entity_type': 'Invalid entity type for a donor.'})
         if role == 'recipient' and entity_type not in recipient_entities:
             raise serializers.ValidationError({'entity_type': 'Invalid entity type for a recipient.'})
+        if role == 'volunteer' and entity_type not in volunteer_entities:
+            raise serializers.ValidationError({'entity_type': 'Invalid entity type for a volunteer.'})
         return attrs
 
     @transaction.atomic

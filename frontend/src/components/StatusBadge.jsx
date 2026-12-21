@@ -13,6 +13,10 @@ export function StatusBadge({ status }) {
     in_review: 'bg-amber-100 text-amber-800 border-amber-200',
     resolved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     dismissed: 'bg-slate-100 text-slate-600 border-slate-200',
+    awaiting_volunteer: 'bg-amber-100 text-amber-800 border-amber-200',
+    accepted: 'bg-sky-100 text-sky-800 border-sky-200',
+    picked_up: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    delivered: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   }
 
   const label = (status || '').replace(/_/g, ' ')

@@ -11,6 +11,11 @@ from .views import (
     FoodRequestListCreateView,
     MyRecipientRequestsView,
     RejectFoodRequestView,
+    VolunteerAcceptDeliveryView,
+    VolunteerAvailableDeliveriesView,
+    VolunteerDeliverFoodView,
+    VolunteerMyDeliveriesView,
+    VolunteerReceiveFoodView,
 )
 
 urlpatterns = [
@@ -25,4 +30,9 @@ urlpatterns = [
     path('chats/start/', EnquiryThreadStartView.as_view(), name='enquiry-chat-start'),
     path('chats/<int:pk>/', EnquiryThreadDetailView.as_view(), name='enquiry-chat-detail'),
     path('chats/<int:pk>/messages/', EnquiryMessageCreateView.as_view(), name='enquiry-chat-send'),
+    path('volunteer/available/', VolunteerAvailableDeliveriesView.as_view(), name='volunteer-available'),
+    path('volunteer/my-deliveries/', VolunteerMyDeliveriesView.as_view(), name='volunteer-my-deliveries'),
+    path('volunteer/<int:pk>/accept/', VolunteerAcceptDeliveryView.as_view(), name='volunteer-accept'),
+    path('volunteer/<int:pk>/receive/', VolunteerReceiveFoodView.as_view(), name='volunteer-receive'),
+    path('volunteer/<int:pk>/deliver/', VolunteerDeliverFoodView.as_view(), name='volunteer-deliver'),
 ]

@@ -20,6 +20,26 @@ class FoodRequest(models.Model):
         (STATUS_CANCELLED, 'Cancelled'),
     )
 
+    FULFILLMENT_SELF_PICKUP = 'self_pickup'
+    FULFILLMENT_DELIVERY = 'delivery'
+    FULFILLMENT_CHOICES = (
+        (FULFILLMENT_SELF_PICKUP, 'Self Pickup'),
+        (FULFILLMENT_DELIVERY, 'Volunteer Delivery'),
+    )
+
+    DELIVERY_NONE = 'none'
+    DELIVERY_AWAITING_VOLUNTEER = 'awaiting_volunteer'
+    DELIVERY_ACCEPTED = 'accepted'
+    DELIVERY_PICKED_UP = 'picked_up'
+    DELIVERY_DELIVERED = 'delivered'
+    DELIVERY_STATUS_CHOICES = (
+        (DELIVERY_NONE, 'Self Pickup'),
+        (DELIVERY_AWAITING_VOLUNTEER, 'Awaiting Volunteer'),
+        (DELIVERY_ACCEPTED, 'Volunteer Accepted'),
+        (DELIVERY_PICKED_UP, 'Received by Volunteer'),
+        (DELIVERY_DELIVERED, 'Delivered'),
+    )
+
     listing = models.ForeignKey(
         'donations.FoodListing',
         on_delete=models.CASCADE,
@@ -30,14 +50,44 @@ class FoodRequest(models.Model):
         on_delete=models.CASCADE,
         related_name='food_requests',
     )
+    volunteer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='volunteer_deliveries',
+    )
     requested_quantity = models.PositiveIntegerField()
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True
     )
+    fulfillment_type = models.CharField(
+        max_length=20,
+        choices=FULFILLMENT_CHOICES,
+        default=FULFILLMENT_SELF_PICKUP,
+        db_index=True,
+    )
+    delivery_status = models.CharField(
+        max_length=25,
+        choices=DELIVERY_STATUS_CHOICES,
+        default=DELIVERY_NONE,
+        db_index=True,
+    )
+    delivery_address = models.TextField(blank=True)
+    delivery_latitude = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True
+    )
+    delivery_longitude = models.DecimalField(
+        max_digits=9, decimal_places=6, null=True, blank=True
+    )
+    volunteer_note = models.TextField(blank=True)
     message = models.TextField(blank=True)
     donor_note = models.TextField(blank=True)
     pickup_code = models.CharField(max_length=12, blank=True)
     approved_at = models.DateTimeField(null=True, blank=True)
+    volunteer_accepted_at = models.DateTimeField(null=True, blank=True)
+    picked_up_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

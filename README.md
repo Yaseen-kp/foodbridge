@@ -63,6 +63,7 @@ npm run dev
 - **Admin:** `seethal` (`seethal@gmail.com`) / `seethal123` *(public admin registration is disabled)*
 - **Donor:** `donor@greenplate.org` / `Donor@12345`
 - **Recipient:** `care@hopehaven.org` / `Recipient@12345`
+- **Volunteer:** `volunteer@foodbridge.org` / `Volunteer@12345`
 
 ---
 

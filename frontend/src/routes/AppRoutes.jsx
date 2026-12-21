@@ -11,6 +11,7 @@ import { LoginPage } from '../pages/LoginPage'
 import { ProfileSettingsPage } from '../pages/ProfileSettingsPage'
 import { RecipientDashboard } from '../pages/RecipientDashboard'
 import { RegisterPage } from '../pages/RegisterPage'
+import { VolunteerDashboard } from '../pages/VolunteerDashboard'
 import { ProtectedRoute } from './ProtectedRoute'
 
 export function AppRoutes() {
@@ -39,6 +40,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['recipient']}>
             <RecipientDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard/volunteer"
+        element={
+          <ProtectedRoute allowedRoles={['volunteer']}>
+            <VolunteerDashboard />
           </ProtectedRoute>
         }
       />

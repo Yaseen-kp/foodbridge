@@ -435,6 +435,9 @@ export function DonorDashboard() {
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={req.status} />
+                        {req.fulfillment_type === 'delivery' && (
+                          <StatusBadge status={req.delivery_status} />
+                        )}
                         <span className="text-xs font-semibold text-slate-500">
                           {new Date(req.created_at).toLocaleString()}
                         </span>
@@ -459,6 +462,15 @@ export function DonorDashboard() {
                         of <strong>{req.listing_title}</strong> (Remaining:{' '}
                         {req.listing_available_quantity})
                       </p>
+                      {req.fulfillment_type === 'delivery' && (
+                        <p className="text-xs text-slate-700">
+                          <strong>Volunteer Delivery:</strong>{' '}
+                          {req.volunteer_name
+                            ? `${req.volunteer_name}${req.volunteer_phone ? ` (${req.volunteer_phone})` : ''}`
+                            : 'Waiting for a volunteer to accept'}{' '}
+                          → Drop-off: {req.delivery_address}
+                        </p>
+                      )}
                       {req.message && (
                         <p className="text-xs text-slate-600 italic">
                           Recipient note: &ldquo;{req.message}&rdquo;
