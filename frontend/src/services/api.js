@@ -1,7 +1,17 @@
 import axios from 'axios'
 
 const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').trim().replace(/\/+$/, '')
-const API_BASE_URL = rawBaseUrl.endsWith('/api') ? rawBaseUrl : `${rawBaseUrl}/api`
+const isLanDevAccess =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  !['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/api)?$/i.test(rawBaseUrl)
+
+const API_BASE_URL = isLanDevAccess
+  ? '/api'
+  : rawBaseUrl.endsWith('/api')
+    ? rawBaseUrl
+    : `${rawBaseUrl}/api`
 
 const api = axios.create({
   baseURL: API_BASE_URL,
