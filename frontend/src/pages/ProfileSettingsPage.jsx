@@ -22,6 +22,8 @@ export function ProfileSettingsPage() {
     address: user?.profile?.address || '',
     bio: user?.profile?.bio || '',
     people_count: user?.profile?.people_count ?? '',
+    dietary_preference: user?.profile?.dietary_preference || 'both',
+    urgency_level: user?.profile?.urgency_level || 'medium',
     latitude: user?.profile?.latitude ? Number(user.profile.latitude) : 9.9816,
     longitude: user?.profile?.longitude ? Number(user.profile.longitude) : 76.2999,
   })
@@ -205,20 +207,55 @@ export function ProfileSettingsPage() {
           </div>
 
           {user?.role === 'recipient' && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Fixed Number of People / Residents
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={profileForm.people_count}
-                onChange={(e) =>
-                  setProfileForm({ ...profileForm, people_count: e.target.value })
-                }
-                placeholder="e.g. 65 (used by donors to match surplus quantity)"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  People / Residents
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={profileForm.people_count}
+                  onChange={(e) =>
+                    setProfileForm({ ...profileForm, people_count: e.target.value })
+                  }
+                  placeholder="e.g. 65"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Dietary Preference
+                </label>
+                <select
+                  value={profileForm.dietary_preference}
+                  onChange={(e) =>
+                    setProfileForm({ ...profileForm, dietary_preference: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="both">Veg &amp; Non-Veg</option>
+                  <option value="veg">Vegetarian Only</option>
+                  <option value="non_veg">Non-Veg Preferred</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Urgency Level
+                </label>
+                <select
+                  value={profileForm.urgency_level}
+                  onChange={(e) =>
+                    setProfileForm({ ...profileForm, urgency_level: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
             </div>
           )}
 

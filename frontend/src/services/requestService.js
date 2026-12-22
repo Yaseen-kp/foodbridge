@@ -25,6 +25,14 @@ export const requestService = {
     const { data } = await api.post(`/requests/${id}/complete/`, {})
     return data
   },
+  async confirmRequest(id) {
+    const { data } = await api.post(`/requests/${id}/confirm/`, {})
+    return data
+  },
+  async confirmDelivery(id) {
+    const { data } = await api.post(`/requests/${id}/confirm-delivery/`, {})
+    return data
+  },
   async cancelRequest(id) {
     const { data } = await api.post(`/requests/${id}/cancel/`, {})
     return data

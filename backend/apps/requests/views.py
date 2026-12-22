@@ -892,3 +892,108 @@ class VolunteerDeliverFoodView(APIView):
                 'request': FoodRequestSerializer(food_request, context={'request': request}).data,
             }
         )
+
+
+class RecipientConfirmRequestView(APIView):
+    """Step 6: Recipient confirms an approved pickup/match request."""
+
+    permission_classes = [IsRecipient]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        try:
+            food_request = FoodRequest.objects.select_for_update().select_related(
+                'listing', 'listing__donor', 'recipient'
+            ).get(pk=pk)
+        except FoodRequest.DoesNotExist:
+            return Response({'detail': 'Request not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if food_request.recipient_id != request.user.id:
+            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if food_request.status != FoodRequest.STATUS_APPROVED:
+            return Response(
+                {'detail': 'Only approved requests can be confirmed.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not food_request.recipient_confirmed:
+            food_request.recipient_confirmed = True
+            food_request.recipient_confirmed_at = timezone.now()
+            food_request.save(update_fields=['recipient_confirmed', 'recipient_confirmed_at', 'updated_at'])
+
+            rec_name = _sender_display_name(request.user)
+            create_notification(
+                user=food_request.listing.donor,
+                title='Recipient Confirmed Food Pickup',
+                message=(
+                    f'{rec_name} confirmed pickup for {food_request.requested_quantity} '
+                    f'{food_request.listing.unit} of "{food_request.listing.title}" '
+                    f'(Code: {food_request.pickup_code}).'
+                ),
+                notification_type='request_approved',
+                related_request=food_request,
+                related_listing=food_request.listing,
+            )
+
+        return Response(
+            {
+                'message': 'Request confirmed! Show your pickup code at collection.',
+                'request': FoodRequestSerializer(food_request, context={'request': request}).data,
+            }
+        )
+
+
+class RecipientConfirmDeliveryView(APIView):
+    """Step 6 & 7: Recipient confirms food delivery/collection completion, updating impact stats."""
+
+    permission_classes = [IsRecipient]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        try:
+            food_request = FoodRequest.objects.select_for_update().select_related(
+                'listing', 'listing__donor', 'recipient'
+            ).get(pk=pk)
+        except FoodRequest.DoesNotExist:
+            return Response({'detail': 'Request not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if food_request.recipient_id != request.user.id:
+            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if food_request.status != FoodRequest.STATUS_APPROVED:
+            return Response(
+                {'detail': 'Only approved requests can be confirmed as received.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        if not food_request.recipient_confirmed:
+            food_request.recipient_confirmed = True
+            food_request.recipient_confirmed_at = now
+        food_request.status = FoodRequest.STATUS_COMPLETED
+        food_request.completed_at = now
+        if food_request.fulfillment_type == FoodRequest.FULFILLMENT_DELIVERY:
+            food_request.delivery_status = FoodRequest.DELIVERY_DELIVERED
+            food_request.delivered_at = now
+        food_request.save()
+
+        rec_name = _sender_display_name(request.user)
+        create_notification(
+            user=food_request.listing.donor,
+            title='Redistribution Confirmed & Completed',
+            message=(
+                f'{rec_name} confirmed receipt of {food_request.requested_quantity} '
+                f'{food_request.listing.unit} of "{food_request.listing.title}". Impact updated!'
+            ),
+            notification_type='pickup_completed',
+            related_request=food_request,
+            related_listing=food_request.listing,
+        )
+
+        return Response(
+            {
+                'message': 'Delivery confirmed! Redistributed meal statistics have been updated.',
+                'request': FoodRequestSerializer(food_request, context={'request': request}).data,
+            }
+        )

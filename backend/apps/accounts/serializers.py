@@ -20,6 +20,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'longitude',
             'bio',
             'people_count',
+            'dietary_preference',
+            'urgency_level',
             'avatar_url',
             'fcm_token',
             'created_at',
@@ -90,6 +92,16 @@ class RegisterSerializer(serializers.Serializer):
         max_digits=9, decimal_places=6, required=False, allow_null=True
     )
     people_count = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    dietary_preference = serializers.ChoiceField(
+        choices=[c[0] for c in UserProfile.DIETARY_PREF_CHOICES],
+        default='both',
+        required=False,
+    )
+    urgency_level = serializers.ChoiceField(
+        choices=[c[0] for c in UserProfile.URGENCY_LEVEL_CHOICES],
+        default='medium',
+        required=False,
+    )
 
     def validate_email(self, value):
         normalized = value.strip().lower()
@@ -133,6 +145,8 @@ class RegisterSerializer(serializers.Serializer):
         latitude = validated_data.pop('latitude', None)
         longitude = validated_data.pop('longitude', None)
         people_count = validated_data.pop('people_count', None)
+        dietary_preference = validated_data.pop('dietary_preference', 'both')
+        urgency_level = validated_data.pop('urgency_level', 'medium')
         phone = validated_data.pop('phone', '')
         username = validated_data.pop('username', '').strip()
         email = validated_data.pop('email')
@@ -160,6 +174,8 @@ class RegisterSerializer(serializers.Serializer):
             latitude=latitude,
             longitude=longitude,
             people_count=people_count,
+            dietary_preference=dietary_preference,
+            urgency_level=urgency_level,
         )
         return user
 
@@ -208,9 +224,16 @@ class ProfileUpdateSerializer(serializers.Serializer):
     longitude = serializers.DecimalField(
         max_digits=9, decimal_places=6, required=False, allow_null=True
     )
-    people_count = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     bio = serializers.CharField(required=False, allow_blank=True)
     people_count = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    dietary_preference = serializers.ChoiceField(
+        choices=[c[0] for c in UserProfile.DIETARY_PREF_CHOICES],
+        required=False,
+    )
+    urgency_level = serializers.ChoiceField(
+        choices=[c[0] for c in UserProfile.URGENCY_LEVEL_CHOICES],
+        required=False,
+    )
     avatar_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
     fcm_token = serializers.CharField(max_length=255, required=False, allow_blank=True)
 

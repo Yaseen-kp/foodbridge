@@ -383,3 +383,167 @@ class FoodBridgeWorkflowTests(APITestCase):
         self.assertEqual(del_food.status_code, status.HTTP_200_OK)
         self.assertEqual(del_food.data['request']['delivery_status'], 'delivered')
         self.assertEqual(del_food.data['request']['status'], 'completed')
+
+    def test_ai_matching_ranking_mandatory_gates_and_admin_approval(self):
+        from django.core import mail
+
+        now = timezone.now()
+        # Step 1: Donor uploads 100 Non-Veg meals
+        donor = User.objects.create_user(
+            email='ai_donor@test.org',
+            password='Password123!',
+            role='donor',
+            phone='+919900001111',
+            is_verified=True,
+        )
+        UserProfile.objects.create(
+            user=donor,
+            full_name='Kochi Grand Kitchen',
+            organization_name='Kochi Grand Kitchen',
+            entity_type='restaurant',
+            city='Kochi',
+            latitude='9.981600',
+            longitude='76.299900',
+        )
+        listing = FoodListing.objects.create(
+            donor=donor,
+            title='100 Chicken Biryani Meals',
+            description='Freshly cooked biryani packs',
+            dietary_type='non_veg',
+            category='cooked_meals',
+            total_quantity=100,
+            available_quantity=100,
+            unit='meals',
+            prepared_at=now - timedelta(minutes=30),
+            expires_at=now + timedelta(hours=5),
+            pickup_address='MG Road, Ernakulam, Kochi',
+            city='Kochi',
+            latitude='9.981600',
+            longitude='76.299900',
+        )
+
+        # Incompatible Veg-Only recipient very close (1 km) & critical urgency -> must be disqualified
+        veg_only = User.objects.create_user(
+            email='vegonly@test.org',
+            password='Password123!',
+            role='recipient',
+            is_verified=True,
+        )
+        UserProfile.objects.create(
+            user=veg_only,
+            full_name='Strict Veg Ashram',
+            organization_name='Strict Veg Ashram',
+            entity_type='orphanage',
+            city='Kochi',
+            latitude='9.988000',
+            longitude='76.302000',
+            people_count=80,
+            dietary_preference='veg',
+            urgency_level='critical',
+        )
+
+        # High-priority eligible recipient (~2 km away, critical, 80 meals)
+        abc_org = User.objects.create_user(
+            email='abc_orphanage@test.org',
+            password='Password123!',
+            role='recipient',
+            phone='+919900002222',
+            is_verified=True,
+        )
+        UserProfile.objects.create(
+            user=abc_org,
+            full_name='ABC Orphanage Lead',
+            organization_name='ABC Orphanage',
+            entity_type='orphanage',
+            address='Kakkanad, Kochi',
+            city='Kochi',
+            latitude='9.996000',
+            longitude='76.310000',
+            people_count=80,
+            dietary_preference='both',
+            urgency_level='critical',
+        )
+
+        # Lower-priority eligible recipient (~12 km away, low urgency, 50 meals)
+        hope_org = User.objects.create_user(
+            email='hope@test.org',
+            password='Password123!',
+            role='recipient',
+            is_verified=True,
+        )
+        UserProfile.objects.create(
+            user=hope_org,
+            full_name='Hope Foundation Lead',
+            organization_name='Hope Foundation',
+            entity_type='ngo',
+            address='Aluva, Kochi',
+            city='Kochi',
+            latitude='10.090000',
+            longitude='76.350000',
+            people_count=50,
+            dietary_preference='both',
+            urgency_level='low',
+        )
+
+        # Admin inspects AI Recommendations (Steps 2-5)
+        self.client.force_authenticate(user=self.admin)
+        rec_resp = self.client.get(
+            f'/api/dashboard/admin/ai-recommendations/?listing_id={listing.id}&radius_km=25'
+        )
+        self.assertEqual(rec_resp.status_code, status.HTTP_200_OK)
+        selected = rec_resp.data['selected_result']
+        self.assertTrue(selected['donation']['is_complete'])
+        self.assertTrue(selected['donation']['is_safe_for_consumption'])
+
+        ranked_names = [r['organization_name'] for r in selected['recommendations']]
+        self.assertEqual(ranked_names[0], 'ABC Orphanage')
+        self.assertIn('Hope Foundation', ranked_names)
+        self.assertNotIn('Strict Veg Ashram', ranked_names)
+        self.assertGreater(
+            selected['recommendations'][0]['priority_score'],
+            selected['recommendations'][1]['priority_score'],
+        )
+
+        # Step 5 & 6: Admin approves top match -> Email + Notification sent, 20 meals remain
+        mail.outbox.clear()
+        approve_resp = self.client.post(
+            '/api/dashboard/admin/ai-recommendations/approve/',
+            {'listing_id': listing.id, 'recipient_id': abc_org.id, 'allocated_quantity': 80},
+            format='json',
+        )
+        self.assertEqual(approve_resp.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(approve_resp.data['notification_channels']['email_sent'])
+        self.assertTrue(approve_resp.data['notification_channels']['in_app'])
+        self.assertEqual(len(mail.outbox), 1)
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.available_quantity, 20)
+        req_id = approve_resp.data['request']['id']
+
+        # Trying to force-approve Veg-Only recipient on Non-Veg listing must fail mandatory gate
+        bad_approve = self.client.post(
+            '/api/dashboard/admin/ai-recommendations/approve/',
+            {'listing_id': listing.id, 'recipient_id': veg_only.id, 'allocated_quantity': 10},
+            format='json',
+        )
+        self.assertEqual(bad_approve.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Step 6 & 7: Recipient confirms request and confirms delivery
+        self.client.force_authenticate(user=abc_org)
+        confirm_resp = self.client.post(f'/api/requests/{req_id}/confirm/', {}, format='json')
+        self.assertEqual(confirm_resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(confirm_resp.data['request']['recipient_confirmed'])
+
+        deliver_resp = self.client.post(f'/api/requests/{req_id}/confirm-delivery/', {}, format='json')
+        self.assertEqual(deliver_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(deliver_resp.data['request']['status'], 'completed')
+
+        # Step 7: Admin analytics reflects 80 redistributed meals & waste reduction metrics
+        self.client.force_authenticate(user=self.admin)
+        ov_resp = self.client.get('/api/dashboard/admin/overview/')
+        self.assertEqual(ov_resp.status_code, status.HTTP_200_OK)
+        waste = ov_resp.data['waste_reduction']
+        self.assertEqual(waste['total_meals_redistributed'], 80)
+        self.assertEqual(waste['total_donations_completed'], 1)
+        self.assertEqual(waste['total_recipients_served'], 1)
+        self.assertGreater(waste['estimated_kg_saved'], 0)

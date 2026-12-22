@@ -13,6 +13,14 @@ export const dashboardService = {
     const { data } = await api.get('/dashboard/admin/overview/')
     return data
   },
+  async getAIRecommendations(params = {}) {
+    const { data } = await api.get('/dashboard/admin/ai-recommendations/', { params })
+    return data
+  },
+  async approveAIMatch(payload) {
+    const { data } = await api.post('/dashboard/admin/ai-recommendations/approve/', payload)
+    return data
+  },
   async getAdminListings(params = {}) {
     const { data } = await api.get('/dashboard/admin/listings/', { params })
     return data

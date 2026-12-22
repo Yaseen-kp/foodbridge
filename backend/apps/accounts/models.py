@@ -81,6 +81,19 @@ class UserProfile(models.Model):
         ('ngo', 'NGO'),
     )
 
+    DIETARY_PREF_CHOICES = (
+        ('both', 'Veg & Non-Veg'),
+        ('veg', 'Vegetarian Only'),
+        ('non_veg', 'Non-Veg Preferred'),
+    )
+
+    URGENCY_LEVEL_CHOICES = (
+        ('critical', 'Critical'),
+        ('high', 'High'),
+        ('medium', 'Medium'),
+        ('low', 'Low'),
+    )
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     full_name = models.CharField(max_length=150)
     organization_name = models.CharField(max_length=200, blank=True)
@@ -93,6 +106,12 @@ class UserProfile(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     bio = models.TextField(blank=True)
     people_count = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+    dietary_preference = models.CharField(
+        max_length=15, choices=DIETARY_PREF_CHOICES, default='both', db_index=True
+    )
+    urgency_level = models.CharField(
+        max_length=15, choices=URGENCY_LEVEL_CHOICES, default='medium', db_index=True
+    )
     avatar_url = models.URLField(max_length=500, blank=True)
     fcm_token = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

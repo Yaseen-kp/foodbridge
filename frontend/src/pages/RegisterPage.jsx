@@ -41,6 +41,8 @@ export function RegisterPage() {
     city: '',
     address: '',
     people_count: '',
+    dietary_preference: 'both',
+    urgency_level: 'medium',
     latitude: null,
     longitude: null,
     password: '',
@@ -241,20 +243,51 @@ export function RegisterPage() {
           </div>
 
           {form.role === 'recipient' && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Number of People / Residents{' '}
-                {['orphanage', 'hostel', 'ngo'].includes(form.entity_type) ? '*' : '(optional)'}
-              </label>
-              <input
-                type="number"
-                min={1}
-                required={['orphanage', 'hostel', 'ngo'].includes(form.entity_type)}
-                value={form.people_count}
-                onChange={(e) => setForm({ ...form, people_count: e.target.value })}
-                placeholder="e.g. 60 (used so donors can notify you when enough food is available)"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
-              />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  People / Residents{' '}
+                  {['orphanage', 'hostel', 'ngo'].includes(form.entity_type) ? '*' : '(optional)'}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required={['orphanage', 'hostel', 'ngo'].includes(form.entity_type)}
+                  value={form.people_count}
+                  onChange={(e) => setForm({ ...form, people_count: e.target.value })}
+                  placeholder="e.g. 60"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Dietary Requirement
+                </label>
+                <select
+                  value={form.dietary_preference}
+                  onChange={(e) => setForm({ ...form, dietary_preference: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
+                >
+                  <option value="both">Veg &amp; Non-Veg</option>
+                  <option value="veg">Vegetarian Only</option>
+                  <option value="non_veg">Non-Veg Preferred</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Food Need Urgency
+                </label>
+                <select
+                  value={form.urgency_level}
+                  onChange={(e) => setForm({ ...form, urgency_level: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#166534] focus:outline-none"
+                >
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="critical">Critical / Immediate</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
             </div>
           )}
 

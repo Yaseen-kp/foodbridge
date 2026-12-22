@@ -10,10 +10,13 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Users,
   X,
 } from 'lucide-react'
+import { AdminAIRecommendations } from '../components/AdminAIRecommendations'
+import { AnalyticsCharts } from '../components/AnalyticsCharts'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { StatusBadge } from '../components/StatusBadge'
 import { useToast } from '../context/ToastContext'
@@ -145,6 +148,12 @@ export function AdminDashboard() {
   const adminNavItems = [
     { id: 'overview', label: 'Analytics Overview', icon: BarChart3 },
     {
+      id: 'ai_matches',
+      label: 'AI Recommendations',
+      icon: Sparkles,
+      badge: listings.filter((l) => ['available', 'partially_claimed'].includes(l.status)).length || null,
+    },
+    {
       id: 'verifications',
       label: 'Verifications',
       icon: ShieldCheck,
@@ -189,13 +198,28 @@ export function AdminDashboard() {
                 </div>
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
                   <p className="text-xs font-semibold uppercase text-slate-500">
-                    Total Quantity Redistributed
+                    Meals Redistributed
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-[#166534]">
-                    {overview.requests.total_quantity_donated}
+                    {overview.waste_reduction?.total_meals_redistributed ??
+                      overview.requests.total_quantity_donated}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    of {overview.listings.total_quantity_listed} units listed
+                    of {overview.waste_reduction?.total_meals_donated ?? overview.listings.total_quantity_listed}{' '}
+                    donated • {overview.waste_reduction?.total_donations_completed ?? 0} completed •{' '}
+                    {overview.waste_reduction?.total_recipients_served ?? 0} orgs served
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+                  <p className="text-xs font-semibold uppercase text-slate-500">
+                    Food Waste Reduced
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold text-[#22C55E]">
+                    {overview.waste_reduction?.estimated_kg_saved ?? 0} kg
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {overview.waste_reduction?.co2_prevented_kg ?? 0} kg CO2e prevented (
+                    {overview.waste_reduction?.waste_reduction_rate_pct ?? 0}%)
                   </p>
                 </div>
                 <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
@@ -206,19 +230,13 @@ export function AdminDashboard() {
                     {overview.users.pending_verifications}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {overview.users.verified_recipients} verified recipients
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-red-100 bg-white p-5 shadow-sm">
-                  <p className="text-xs font-semibold uppercase text-slate-500">Open Complaints</p>
-                  <p className="mt-2 text-3xl font-extrabold text-red-600">
-                    {overview.moderation.open_complaints}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {overview.moderation.unresolved_contacts} unresolved contact msgs
+                    {overview.users.verified_recipients} verified recipients •{' '}
+                    {overview.moderation.open_complaints} open complaints
                   </p>
                 </div>
               </div>
+
+              <AnalyticsCharts overview={overview} />
 
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-sm">
@@ -276,6 +294,10 @@ export function AdminDashboard() {
                 </div>
               </div>
             </div>
+          )}
+
+          {tab === 'ai_matches' && (
+            <AdminAIRecommendations onMatchApproved={loadAll} />
           )}
 
           {tab === 'verifications' && (

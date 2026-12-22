@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  CheckCircle2,
   ClipboardList,
   Compass,
   ExternalLink,
@@ -109,6 +110,27 @@ export function RecipientDashboard() {
     try {
       await requestService.cancelRequest(id)
       showToast('Request cancelled.')
+      loadData()
+    } catch (err) {
+      showToast(extractErrorMessage(err), 'error')
+    }
+  }
+
+  const handleConfirmRequest = async (id) => {
+    try {
+      await requestService.confirmRequest(id)
+      showToast('Request confirmed! Use your pickup code before expiry.')
+      loadData()
+    } catch (err) {
+      showToast(extractErrorMessage(err), 'error')
+    }
+  }
+
+  const handleConfirmDelivery = async (id) => {
+    if (!window.confirm('Confirm that food has been collected/delivered?')) return
+    try {
+      await requestService.confirmDelivery(id)
+      showToast('Delivery confirmed! Redistributed meals updated.')
       loadData()
     } catch (err) {
       showToast(extractErrorMessage(err), 'error')
@@ -265,6 +287,16 @@ export function RecipientDashboard() {
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={req.status} />
+                        {req.admin_recommended && (
+                          <span className="rounded-full bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                            AI Matched
+                          </span>
+                        )}
+                        {req.recipient_confirmed && (
+                          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-[#166534]">
+                            Confirmed
+                          </span>
+                        )}
                         {req.fulfillment_type === 'delivery' && (
                           <StatusBadge status={req.delivery_status} />
                         )}
@@ -304,6 +336,12 @@ export function RecipientDashboard() {
                             <MapPin className="h-3.5 w-3.5 text-[#166534]" />
                             <strong>Pickup Address:</strong> {req.pickup_address}
                           </p>
+                          {req.listing_expires_at && (
+                            <p>
+                              <strong>Pickup Deadline:</strong>{' '}
+                              {new Date(req.listing_expires_at).toLocaleString()}
+                            </p>
+                          )}
                           {req.pickup_instructions && (
                             <p>
                               <strong>Instructions:</strong> {req.pickup_instructions}
@@ -333,6 +371,26 @@ export function RecipientDashboard() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {req.status === 'approved' && !req.recipient_confirmed && (
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmRequest(req.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#166534] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#14532d] cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          Confirm Request
+                        </button>
+                      )}
+                      {req.status === 'approved' && req.recipient_confirmed && (
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmDelivery(req.id)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#22C55E] px-3.5 py-2 text-xs font-bold text-[#0f3d21] hover:bg-emerald-400 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          Confirm Food Received
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() =>
